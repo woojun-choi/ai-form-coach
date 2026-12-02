@@ -1,0 +1,18 @@
+# raw videos are never uploaded (privacy / copyright)
+data/raw_videos/
+*.mp4
+*.mov
+*.avi
+
+# unrelated practice data
+data/MNIST/
+mnist_predictions.png
+scripts/ex2_mnist.py
+
+# system / cache
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.env
