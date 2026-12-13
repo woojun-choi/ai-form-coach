@@ -1,146 +1,155 @@
+"""Cut processed clips into fixed-length windows and assign cross-validation folds.
 
-from pathlib import Path
+Input : data/processed/train/<class>/<video>_<start>-<end>.npy  (T, 33, 3)
+        data/processed/test/<class>/<name>.npy
+        data/segments.csv (video -> channel)
+Output: data/dataset/train_windows.npz  X (N, 30, 33, 3), y, fold, clip, channel
+        data/dataset/test_windows.npz   X, y, clip
+        data/dataset/labels.json
+        data/dataset/X_train.npy ... X_val.npy  (N, 30, 99) - fold 0 held out,
+        same format as the baseline training script expects
+
+Split rule: the unit of splitting is the YouTube CHANNEL (= person / place).
+All clips of a channel - even clips of different classes cut from the same
+video - land in the same fold, so validation always contains people the model
+has never seen. Folds are balanced greedily so every fold has every class.
+"""
+import csv
 import json
-import pandas as pd
+from collections import defaultdict
+from pathlib import Path
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUT_DIR = ROOT / "data" / "raw_keypoints"
+PROC_DIR = ROOT / "data" / "processed"
+SEGMENTS_CSV = ROOT / "data" / "segments.csv"
 OUTPUT_DIR = ROOT / "data" / "dataset"
 
-SEQ_LENGTH = 30
+SEQ_LENGTH = 30   # 1 s at 30 fps
 STRIDE = 15
-VAL_RATIO = 0.2
-SEED = 42
+N_FOLDS = 5
 
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-def load_raw_keypoints(npz_path):
-    """Load BlazePose raw data (T,33,3)."""
-    data = np.load(npz_path, allow_pickle=True)["data"]
-    df = pd.DataFrame(data, columns=["frame","landmark","x","y","z","visibility"])
-
-    pts_seq = []
-
-    for f, group in df.groupby("frame"):
-        group = group.sort_values("landmark")
-        pts = group[["x","y","z"]].values  # (33,3)
-        pts_seq.append(pts)
-
-    return np.array(pts_seq)   # (T,33,3)
-
-def create_sequences(motion):
-    """
-    motion: (T, 33, 3)
-    return: (N, SEQ_LENGTH, 99)
-    """
+def create_sequences(motion, seq_len=SEQ_LENGTH, stride=STRIDE):
+    """(T, 33, 3) -> list of (seq_len, 33, 3) windows."""
     if motion.ndim != 3 or motion.shape[1:] != (33, 3):
         raise ValueError(f"Invalid motion shape: {motion.shape}")
-
     if not np.isfinite(motion).all():
         raise ValueError("Motion contains NaN or Inf")
-
-    sequences = []
-
-    for start in range(0, len(motion) - SEQ_LENGTH + 1, STRIDE):
-        clip = motion[start:start + SEQ_LENGTH]
-        sequences.append(clip.reshape(SEQ_LENGTH, 99))
-
-    return sequences
+    return [motion[s:s + seq_len] for s in range(0, len(motion) - seq_len + 1, stride)]
 
 
-def split_video_paths(paths, rng):
-    """
-    Split by video, not by individual sequence.
-    """
-    paths = list(paths)
-    rng.shuffle(paths)
-
-    if len(paths) < 2:
-        raise ValueError(
-            "Each class needs at least two videos "
-            "for train/validation splitting."
-        )
-
-    n_val = max(1, round(len(paths) * VAL_RATIO))
-    n_val = min(n_val, len(paths) - 1)
-
-    return paths[n_val:], paths[:n_val]
+def load_channels():
+    with open(SEGMENTS_CSV, newline="", encoding="utf-8") as f:
+        return {row["video_id"]: row["channel"] for row in csv.DictReader(f)}
 
 
-def build_dataset():
-    rng = np.random.default_rng(SEED)
+def assign_folds(channel_class_counts, classes):
+    """Greedy balancing on class SHARES (not raw window counts), so that the few
+    channels of a rare class are spread over different folds.
+    Channels holding the largest share of some class are placed first."""
+    vecs = {}
+    for ch, counts in channel_class_counts.items():
+        vec = np.zeros(len(classes))
+        for cls, n in counts.items():
+            vec[classes.index(cls)] = n
+        vecs[ch] = vec
+    total = np.maximum(sum(vecs.values()), 1)
+    share = {ch: v / total for ch, v in vecs.items()}
 
-    class_dirs = sorted(
-        p for p in INPUT_DIR.iterdir() if p.is_dir()
+    load = np.zeros((N_FOLDS, len(classes)))       # windows per fold x class
+    load_share = np.zeros((N_FOLDS, len(classes)))  # class share per fold x class
+    folds = {}
+    for ch in sorted(share, key=lambda c: -share[c].max()):
+        # cost = how much of the channel's classes the fold already holds
+        cost = [load_share[f] @ share[ch] + 1e-3 * load_share[f].sum() for f in range(N_FOLDS)]
+        f = int(np.argmin(cost))
+        folds[ch] = f
+        load[f] += vecs[ch]
+        load_share[f] += share[ch]
+    return folds, load
+
+
+def build_train(labels, channels):
+    X, y, clip, chan = [], [], [], []
+    clip_names = []
+    for cls, label in labels.items():
+        for path in sorted((PROC_DIR / "train" / cls).glob("*.npy")):
+            video_id = path.stem.rsplit("_", 1)[0]
+            if video_id not in channels:
+                raise KeyError(f"{video_id} missing from segments.csv")
+            windows = create_sequences(np.load(path))
+            if not windows:
+                print(f"  skipped (too short): {path.name}")
+                continue
+            clip_names.append(f"{cls}/{path.stem}")
+            X += windows
+            y += [label] * len(windows)
+            clip += [len(clip_names) - 1] * len(windows)
+            chan += [channels[video_id]] * len(windows)
+    return (np.asarray(X, np.float32), np.asarray(y, np.int64),
+            np.asarray(clip), np.asarray(chan), clip_names)
+
+
+def build_test(labels):
+    X, y, clip, clip_names = [], [], [], []
+    for cls, label in labels.items():
+        for path in sorted((PROC_DIR / "test" / cls).glob("*.npy")):
+            windows = create_sequences(np.load(path))
+            if not windows:
+                continue
+            clip_names.append(f"{cls}/{path.stem}")
+            X += windows
+            y += [label] * len(windows)
+            clip += [len(clip_names) - 1] * len(windows)
+    return np.asarray(X, np.float32), np.asarray(y, np.int64), np.asarray(clip), clip_names
+
+
+def main():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    classes = sorted(p.name for p in (PROC_DIR / "train").iterdir() if p.is_dir())
+    labels = {c: i for i, c in enumerate(classes)}
+    channels = load_channels()
+
+    X, y, clip, chan, clip_names = build_train(labels, channels)
+
+    counts = defaultdict(lambda: defaultdict(int))
+    for c, lab in zip(chan, y):
+        counts[c][classes[lab]] += 1
+    fold_of, load = assign_folds(counts, classes)
+    fold = np.array([fold_of[c] for c in chan])
+
+    np.savez_compressed(
+        OUTPUT_DIR / "train_windows.npz", X=X, y=y, fold=fold, clip=clip,
+        channel=chan, clip_names=np.array(clip_names),
     )
 
-    if not class_dirs:
-        raise RuntimeError(f"No class folders found: {INPUT_DIR}")
-
-    labels = {
-        class_dir.name: i
-        for i, class_dir in enumerate(class_dirs)
-    }
-
-    X_train, y_train = [], []
-    X_val, y_val = [], []
-
-    for class_dir in class_dirs:
-        label = labels[class_dir.name]
-        # paths = sorted(class_dir.glob("*.npy"))
-        paths = sorted(class_dir.glob("*.npz"))
-
-        train_paths, val_paths = split_video_paths(paths, rng)
-
-        print(f"\nClass: {class_dir.name}")
-        print(f"  Train videos: {len(train_paths)}")
-        print(f"  Val videos:   {len(val_paths)}")
-
-        for split, selected_paths in [
-            ("train", train_paths),
-            ("val", val_paths),
-        ]:
-            for path in selected_paths:
-                motion = load_raw_keypoints(path)
-                sequences = create_sequences(motion)
-
-                if not sequences:
-                    print(f"  Skipped (too short): {path.name}")
-                    continue
-
-                if split == "train":
-                    X_train.extend(sequences)
-                    y_train.extend([label] * len(sequences))
-                else:
-                    X_val.extend(sequences)
-                    y_val.extend([label] * len(sequences))
-
-    if not X_train or not X_val:
-        raise RuntimeError(
-            "No valid training or validation sequences were created."
-        )
-
-    X_train = np.asarray(X_train, dtype=np.float32)
-    X_val = np.asarray(X_val, dtype=np.float32)
-    y_train = np.asarray(y_train, dtype=np.int64)
-    y_val = np.asarray(y_val, dtype=np.int64)
-
-    np.save(OUTPUT_DIR / "X_train.npy", X_train)
-    np.save(OUTPUT_DIR / "y_train.npy", y_train)
-    np.save(OUTPUT_DIR / "X_val.npy", X_val)
-    np.save(OUTPUT_DIR / "y_val.npy", y_val)
+    # baseline-compatible arrays: fold 0 = validation, raw (N, 30, 99)
+    val = fold == 0
+    flat = X.reshape(len(X), SEQ_LENGTH, 99)
+    np.save(OUTPUT_DIR / "X_train.npy", flat[~val])
+    np.save(OUTPUT_DIR / "y_train.npy", y[~val])
+    np.save(OUTPUT_DIR / "X_val.npy", flat[val])
+    np.save(OUTPUT_DIR / "y_val.npy", y[val])
 
     with open(OUTPUT_DIR / "labels.json", "w", encoding="utf-8") as f:
-        json.dump(labels, f, indent=2, ensure_ascii=False)
+        json.dump(labels, f, indent=2)
 
-    print("\nDataset created successfully!")
-    print("X_train:", X_train.shape)
-    print("y_train:", y_train.shape)
-    print("X_val:  ", X_val.shape)
-    print("y_val:  ", y_val.shape)
-    print("Labels: ", labels)
+    test_dir = PROC_DIR / "test"
+    if test_dir.exists() and any(test_dir.glob("*/*.npy")):
+        Xt, yt, ct, names = build_test(labels)
+        np.savez_compressed(OUTPUT_DIR / "test_windows.npz", X=Xt, y=yt, clip=ct,
+                            clip_names=np.array(names))
+        print(f"Test: {len(names)} videos, {len(Xt)} windows")
+
+    print(f"Train: {len(clip_names)} clips, {len(X)} windows, "
+          f"{len(set(chan))} channels")
+    print("Windows per fold x class:")
+    print("      " + " ".join(f"{c[:12]:>12}" for c in classes))
+    for f in range(N_FOLDS):
+        print(f"fold{f} " + " ".join(f"{int(n):>12}" for n in load[f]))
 
 
 if __name__ == "__main__":
-    build_dataset()
+    main()

@@ -1,152 +1,134 @@
-import os
+"""Clean raw keypoints so that every clip has the same time scale and no gaps.
+
+For every .npz in data/raw_keypoints and data/test_keypoints:
+  1. fill frames where no person was detected (linear interpolation);
+     clips with more than MAX_MISSING missing frames are dropped
+  2. resample to TARGET_FPS (sources are 24-60 fps; a 30-frame window
+     must always mean one second)
+  3. remove high-frequency jitter with a Savitzky-Golay filter
+  4. test recordings only: trim the idle (standing) parts at both ends
+
+Output: data/processed/{train,test}/<class>/<name>.npy  with shape (T, 33, 3)
+"""
+import argparse
+import json
+from pathlib import Path
+
 import numpy as np
-import pandas as pd
-from glob import glob
-import os, sys
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from scipy.signal import savgol_filter
 
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
-from utils.viser_test import PoseViser
+ROOT = Path(__file__).resolve().parent.parent
+SOURCES = {
+    "train": ROOT / "data" / "raw_keypoints",
+    "test": ROOT / "data" / "test_keypoints",
+}
+OUT_DIR = ROOT / "data" / "processed"
 
-RAW_KEYPOINTS_DIR = os.path.join(ROOT, "data", "raw_keypoints")
-OUT_DIR = os.path.join(ROOT, "data", "processed")
-
-os.makedirs(OUT_DIR, exist_ok=True)
+TARGET_FPS = 30
+MAX_MISSING = 0.3
+SMOOTH_WINDOW = 7  # frames at 30 fps (~0.23 s)
+SMOOTH_ORDER = 2
 
 
 def load_raw_keypoints(npz_path):
-    """Load BlazePose raw data (T,33,3)."""
-    data = np.load(npz_path, allow_pickle=True)["data"]
-    df = pd.DataFrame(data, columns=["frame","landmark","x","y","z","visibility"])
+    """Return (frame_ids, (N, 33, 3) xyz, number of source frames, fps)."""
+    npz = np.load(npz_path, allow_pickle=True)
+    data = npz["data"]
+    fps = float(npz["fps"]) if "fps" in npz else 30.0
+    if data.size == 0:
+        return np.array([]), np.empty((0, 33, 3)), 0, fps
+    frames = data[:, 0].astype(int)
+    order = np.lexsort((data[:, 1], frames))
+    data = data[order]
+    frame_ids = np.unique(data[:, 0].astype(int))
+    xyz = data[:, 2:5].reshape(len(frame_ids), 33, 3)
+    n_frames = int(frame_ids.max()) + 1
+    return frame_ids, xyz, n_frames, fps
 
-    pts_seq = []
 
-    for f, group in df.groupby("frame"):
-        group = group.sort_values("landmark")
-        pts = group[["x","y","z"]].values  # (33,3)
-        pts_seq.append(pts)
+def fill_missing(frame_ids, xyz, n_frames):
+    """Linear interpolation over frames without a detection."""
+    full = np.empty((n_frames, 33, 3))
+    t = np.arange(n_frames)
+    flat = xyz.reshape(len(frame_ids), -1)
+    for j in range(flat.shape[1]):
+        full.reshape(n_frames, -1)[:, j] = np.interp(t, frame_ids, flat[:, j])
+    return full
 
-    return np.array(pts_seq)   # (T,33,3)
+
+def resample(seq, fps, target_fps=TARGET_FPS):
+    if abs(fps - target_fps) < 0.5:
+        return seq
+    duration = (len(seq) - 1) / fps
+    t_src = np.arange(len(seq)) / fps
+    t_dst = np.arange(0, duration + 1e-9, 1 / target_fps)
+    flat = seq.reshape(len(seq), -1)
+    out = np.stack([np.interp(t_dst, t_src, flat[:, j]) for j in range(flat.shape[1])], 1)
+    return out.reshape(len(t_dst), 33, 3)
 
 
-def create_height_corrected_target(raw_seq):
-    """
-    raw_seq: (T,33,3)
-    Return target height corrected (T,33,3)
-    """
+def smooth(seq):
+    if len(seq) < SMOOTH_WINDOW:
+        return seq
+    return savgol_filter(seq, SMOOTH_WINDOW, SMOOTH_ORDER, axis=0)
 
-    seq = raw_seq.copy()
 
-    # BlazePose foot joints
-    LEFT_FOOT = 31
-    RIGHT_FOOT = 32
+def process(npz_path):
+    frame_ids, xyz, n_frames, fps = load_raw_keypoints(npz_path)
+    if n_frames == 0:
+        return None, 1.0
+    missing = 1 - len(frame_ids) / n_frames
+    if missing > MAX_MISSING:
+        return None, missing
+    seq = fill_missing(frame_ids, xyz, n_frames)
+    seq = resample(seq, fps)
+    seq = smooth(seq)
+    if "test_keypoints" in npz_path.parts:
+        seq = trim_idle(seq)
+    return seq.astype(np.float32), missing
 
-    # 모든 프레임에서 발의 y값 중 최소값 → ground level
-    foot_y = np.minimum(seq[:, LEFT_FOOT, 1], seq[:, RIGHT_FOOT, 1])
-    
-    # reshape to (T,1) → broadcast to (T,33)
-    frame_ground = foot_y[:, None]
 
-    # 전체 시퀀스를 ground=0으로 맞춤
-    seq[:, :, 1] -= frame_ground
+def trim_idle(seq, pad_s=0.5):
+    """Test recordings: cut the standing-still parts before the first and after
+    the last repetition (walking to/from the phone, waiting)."""
+    speed = np.linalg.norm(np.diff(seq, axis=0), axis=-1).mean(-1)
+    k = TARGET_FPS
+    speed = np.convolve(speed, np.ones(k) / k, mode="same")
+    active = np.where(speed > 0.25 * np.percentile(speed, 90))[0]
+    if len(active) < TARGET_FPS:
+        return seq
+    pad = int(pad_s * TARGET_FPS)
+    return seq[max(0, active[0] - pad):active[-1] + pad + 1]
 
-    # 땅 아래(-)로 떨어지지 않게 clamp
-    seq[:, :, 1] = np.maximum(seq[:, :, 1], 0)
-
-    return seq
-
-def export_unity_csv(motion, output_path):
-    """
-    motion: (T, 33, 3)
-    Export Unity-compatible CSV.
-    """
-
-    T, n_landmarks, _ = motion.shape
-
-    rows = []
-
-    for t in range(T):
-        for landmark in range(n_landmarks):
-
-            x, y, z = motion[t, landmark]
-
-            rows.append([
-                t,
-                landmark,
-                float(x),
-                float(y),
-                float(z),
-                1.0
-            ])
-
-    df = pd.DataFrame(
-        rows,
-        columns=[
-            "frame",
-            "landmark",
-            "x",
-            "y",
-            "z",
-            "visibility"
-        ]
-    )
-
-    # 문자열 경로 처리
-    output_path = os.path.abspath(output_path)
-
-    os.makedirs(
-        os.path.dirname(output_path),
-        exist_ok=True
-    )
-
-    df.to_csv(
-        output_path,
-        index=False,
-        encoding="utf-8"
-    )
-
-    print(f"Unity CSV saved: {output_path}")
-    print(f"Frames: {T}")
-    print(f"Landmarks: {n_landmarks}")
-    print(f"Total rows: {len(df)}")
 
 def main():
-    paths = glob(f"{RAW_KEYPOINTS_DIR}/*.npz")
-    print(f"Found {len(paths)} raw keypoint files")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=list(SOURCES))
+    args = parser.parse_args()
 
-    for path in paths:
-        base = os.path.basename(path).replace(".npz", "")
+    report = {}
+    for split, src in SOURCES.items():
+        if args.only and split != args.only:
+            continue
+        paths = sorted(src.glob("*/*.npz"))
+        print(f"[{split}] {len(paths)} clips")
+        for path in paths:
+            seq, missing = process(path)
+            key = f"{split}/{path.parent.name}/{path.stem}"
+            if seq is None:
+                print(f"  dropped {key} (missing {missing:.0%})")
+                report[key] = {"dropped": True, "missing": round(missing, 3)}
+                continue
+            out = OUT_DIR / split / path.parent.name / f"{path.stem}.npy"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            np.save(out, seq)
+            report[key] = {"frames": len(seq), "missing": round(missing, 3)}
 
-        # -------------------------------
-        # 1) Load raw BlazePose sequence
-        # -------------------------------
-        raw_seq = load_raw_keypoints(path)      # (T,33,3)
-        raw_out_path = os.path.join(OUT_DIR, f"{base}_raw.npy")
-        np.save(raw_out_path, raw_seq)
-        print(f"Saved raw → {raw_out_path}")
-
-        # ---------------------------------------
-        # 2) Create height-corrected target (GT)
-        # ---------------------------------------
-        target_seq = create_height_corrected_target(raw_seq)
-        target_out_path = os.path.join(OUT_DIR, f"{base}_target.npy")
-        np.save(target_out_path, target_seq)
-        print(f"Saved target → {target_out_path}")
-
-        OUTPUT_PATH = (
-                os.path.join(OUT_DIR,
-                f"{base}_target.csv")
-            )
-        export_unity_csv(target_seq,OUTPUT_PATH)
-
-    print("\nDone processing all keypoint files.")
-
-    # IF you want to visualize the output
-    vis = PoseViser(fps=60)
-    raw = np.load(f"./data/processed/{base}_target.npy")
-    print(raw.shape)
-    vis.play_sequence(raw)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    with open(OUT_DIR / "post_processing_report.json", "w") as f:
+        json.dump(report, f, indent=1)
+    kept = sum(1 for r in report.values() if not r.get("dropped"))
+    print(f"Done: kept {kept}/{len(report)} clips")
 
 
 if __name__ == "__main__":

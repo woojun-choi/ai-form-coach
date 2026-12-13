@@ -16,3 +16,10 @@ __pycache__/
 .vscode/
 .idea/
 .env
+
+# own test recordings (faces) and generated artefacts
+data/test_videos/
+data/dataset/*.npy
+data/dataset/*.npz
+results/demo/
+data/processed/

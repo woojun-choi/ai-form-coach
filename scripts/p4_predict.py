@@ -1,166 +1,193 @@
+"""Evaluate on the unseen test videos and render demo videos.
 
-from pathlib import Path
-import sys
+    python scripts/p4_predict.py                 # test-set evaluation (final model + baseline)
+    python scripts/p4_predict.py --render        # also write overlay videos to results/demo/
+    python scripts/p4_predict.py --video path/to/clip.mp4   # predict a single new video
+
+Prediction unit: 1-second windows (30 frames, stride 15). A video's label is
+the class with the highest mean probability over its windows; the overlay
+shows the per-moment prediction so that wrong moments are visible.
+"""
+import argparse
 import json
+import sys
+from pathlib import Path
 
+import cv2
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import torch
-import os
 
 ROOT = Path(__file__).resolve().parent.parent
-
-# 프로젝트 루트와 scripts 폴더 등록
-sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from utils.viser_test import PoseViser
-from importlib import import_module
+from features import make_features  # noqa: E402
+from models import ActionMLP, build_model  # noqa: E402
+from p1_2_post_processing import TARGET_FPS, process  # noqa: E402
+from p1_create_raw_keypoints import extract_3d_keypoints  # noqa: E402
+from p2_create_dataset import SEQ_LENGTH, STRIDE, create_sequences  # noqa: E402
+from p3_2_experiments import clip_level, plot_cm  # noqa: E402
 
-# Import the same model used during training
-ActionMLP = import_module("p3_train_mlp").ActionMLP
-
-MODEL_PATH = ROOT / "checkpoints" / "best_mlp.pth"
-LABEL_PATH = ROOT / "data" / "dataset" / "labels.json"
-
-# Change this to the keypoint file you want to test
-INPUT_PATH = ROOT / "data" / "test_keypoints" / "forehand" / "Fonseca_side_view_practice_session.npz"
-
-SEQ_LENGTH = 30
-STRIDE = 15
+DATA = ROOT / "data" / "dataset"
+CKPT = ROOT / "checkpoints"
+OUT = ROOT / "results" / "test"
+TEST_VIDEO_DIR = ROOT / "data" / "test_videos"
+DEMO_DIR = ROOT / "results" / "demo"
 
 
-def load_raw_keypoints(npz_path):
-    """Load MediaPipe keypoints: (T, 33, 3)."""
-
-    data = np.load(npz_path, allow_pickle=True)["data"]
-
-    df = pd.DataFrame(
-        data,
-        columns=["frame", "landmark", "x", "y", "z", "visibility"]
-    )
-
-    frames = []
-
-    for _, group in df.groupby("frame"):
-        group = group.sort_values("landmark")
-        points = group[["x", "y", "z"]].to_numpy(dtype=np.float32)
-
-        if points.shape == (33, 3):
-            frames.append(points)
-
-    return np.asarray(frames, dtype=np.float32)
-
-
-def create_sequences(motion):
-    """Convert (T, 33, 3) to (N, 30, 99)."""
-
-    sequences = []
-
-    for start in range(0, len(motion) - SEQ_LENGTH + 1, STRIDE):
-        clip = motion[start:start + SEQ_LENGTH]
-        sequences.append(clip.reshape(SEQ_LENGTH, 99))
-
-    if not sequences:
-        raise ValueError("Video is shorter than 30 detected frames.")
-
-    return np.asarray(sequences, dtype=np.float32)
-
-def export_unity_csv(motion, output_path):
-    """
-    motion: (T, 33, 3)
-    output: Unity-compatible CSV
-    """
-    rows = []
-
-    T, n_bones, _ = motion.shape
-
-    for t in range(T):
-        for b in range(n_bones):
-            x, y, z = motion[t, b]
-            rows.append([t, b, x, y, z, 1.0])
-
-    df = pd.DataFrame(
-        rows,
-        columns=[
-            "frame", "landmark",
-            "x", "y", "z", "visibility"
-        ]
-    )
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_path, index=False)
-
-    print(f"Unity CSV saved: {output_path}")
-
-def main():
-    device = torch.device(
-        "cuda" if torch.cuda.is_available() else "cpu"
-    )
-
-    # Load class labels
-    with open(LABEL_PATH, "r", encoding="utf-8") as f:
-        labels = json.load(f)
-
-    id_to_label = {v: k for k, v in labels.items()}
-
-    # Load trained model
-    model = ActionMLP(num_classes=len(labels)).to(device)
-    model.load_state_dict(
-        torch.load(MODEL_PATH, map_location=device, weights_only=True)
-    )
+def load_final():
+    cfg = json.load(open(CKPT / "final_config.json"))
+    ck = torch.load(CKPT / "final_model.pth", weights_only=False)
+    model = build_model(cfg["config"]["model"], cfg["seq_len"], cfg["n_features"],
+                        len(cfg["classes"]), cfg.get("groups"))
+    model.load_state_dict(ck["state_dict"])
     model.eval()
 
-    # Load and prepare input
-    motion = load_raw_keypoints(INPUT_PATH)
-    sequences = create_sequences(motion)
-
-    X = torch.from_numpy(sequences).to(device)
-
-    # Predict
-    with torch.no_grad():
-        logits = model(X)
-        probabilities = torch.softmax(logits, dim=1)
-
-    # Average probabilities across all windows
-    avg_probabilities = probabilities.mean(dim=0)
-
-    predicted_id = avg_probabilities.argmax().item()
-    predicted_label = id_to_label[predicted_id]
-
-    print(f"\nInput: {INPUT_PATH.name}")
-    print(f"Frames: {len(motion)}")
-    print(f"Sequences: {len(sequences)}")
-
-    print("\nPrediction probabilities:")
-    for i, probability in enumerate(avg_probabilities):
-        print(f"  {id_to_label[i]}: {probability.item():.4f}")
-
-    print(f"\nPredicted action: {predicted_label}")
+    def predict(windows):
+        F = np.stack([make_features(w, cfg["config"]["features"]) for w in windows])
+        X = torch.tensor((F - ck["mean"]) / ck["std"], dtype=torch.float32)
+        with torch.no_grad():
+            return torch.softmax(model(X), 1).numpy()
+    return predict, cfg["classes"], cfg["exp"]
 
 
-    # Export keypoints for Unity
-    OUTPUT_PATH = (
-        ROOT / "data" / "output" /
-        f"{INPUT_PATH.stem}_{predicted_label}.csv"
-    )
+def load_baseline(n_classes):
+    model = ActionMLP(num_classes=n_classes)
+    model.load_state_dict(torch.load(CKPT / "best_mlp.pth", weights_only=True))
+    model.eval()
 
-    export_unity_csv(motion, OUTPUT_PATH)
+    def predict(windows):
+        X = torch.tensor(np.stack(windows).reshape(len(windows), SEQ_LENGTH, 99))
+        with torch.no_grad():
+            return torch.softmax(model(X), 1).numpy()
+    return predict
 
-    vis = PoseViser(fps=30)
 
-    vis.server.gui.add_text(
-        "Predicted Action",
-        initial_value=predicted_label,
-        disabled=True
-    )
+def evaluate():
+    npz = np.load(DATA / "test_windows.npz", allow_pickle=True)
+    X, y, clip, clip_names = npz["X"], npz["y"], npz["clip"], list(npz["clip_names"])
+    final, names, exp = load_final()
+    models = {f"final ({exp})": final, "baseline MLP": load_baseline(len(names))}
+    OUT.mkdir(parents=True, exist_ok=True)
+    summary, per_video = {}, []
+    for tag, fn in models.items():
+        prob = fn(list(X))
+        p = prob.argmax(1)
+        cy, cp = clip_level(prob, y, clip)
+        summary[tag] = {"window_acc": float((p == y).mean()), "video_acc": float((cy == cp).mean()),
+                        "n_videos": int(len(cy)), "n_windows": int(len(y))}
+        slug = "final" if tag.startswith("final") else "baseline"
+        plot_cm(y, p, names, f"Test (own recordings) - {tag}\nwindow acc {summary[tag]['window_acc']:.3f}, "
+                f"video acc {summary[tag]['video_acc']:.3f} ({len(cy)} videos)",
+                OUT / f"confusion_matrix_{slug}.png")
+        for c, (t, pr) in enumerate(zip(cy, cp)):
+            per_video.append({"model": tag, "video": clip_names[c], "true": names[t],
+                              "pred": names[pr],
+                              "confidence": float(prob[clip == c].mean(0).max())})
+    json.dump({"summary": summary, "per_video": per_video}, open(OUT / "test_metrics.json", "w"),
+              indent=1)
+    for k, v in summary.items():
+        print(f"{k:>20}: window acc {v['window_acc']:.3f} | video acc {v['video_acc']:.3f}")
+    wrong = [d for d in per_video if d["model"].startswith("final") and d["true"] != d["pred"]]
+    print(f"Wrong videos (final): {len(wrong)}")
+    for d in wrong:
+        print(f"  {d['video']}: predicted {d['pred']} ({d['confidence']:.2f})")
 
-    vis.server.gui.add_number(
-        "Confidence",
-        initial_value=float(avg_probabilities[predicted_id].item()),
-        disabled=True
-    )
 
-    vis.play_sequence(motion)
+# ----------------------------------------------------------------- rendering
+EDGES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),
+         (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32), (27, 29), (28, 30)]
+
+
+def frame_probs(seq_len_frames, window_probs):
+    """Average the probabilities of every window covering each 30-fps frame."""
+    acc = np.zeros((seq_len_frames, window_probs.shape[1]))
+    cnt = np.zeros(seq_len_frames)
+    for k, pr in enumerate(window_probs):
+        s = k * STRIDE
+        acc[s:s + SEQ_LENGTH] += pr
+        cnt[s:s + SEQ_LENGTH] += 1
+    cnt[cnt == 0] = np.nan
+    return acc / cnt[:, None]
+
+
+def render(video, out_path, predict, names, true_label=None):
+    import mediapipe as mp
+    # keypoints cache; the class folder is part of the name (front.mp4 exists in every class)
+    tmp = DEMO_DIR / "_kp" / f"{video.parent.name}__{video.stem}.npz"
+    extract_3d_keypoints(video, tmp)
+    seq, _ = process(tmp)
+    windows = create_sequences(seq)
+    probs = frame_probs(len(seq), predict(windows))
+
+    cap = cv2.VideoCapture(str(video))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    w, h = int(cap.get(3)), int(cap.get(4))
+    scale = 720 / max(w, h)
+    W, H = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
+    panel = 300
+    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W + panel, H))
+    pose = mp.solutions.pose.Pose(model_complexity=1)
+    i = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        frame = cv2.resize(frame, (W, H))
+        res = pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        if res.pose_landmarks:
+            pts = [(int(l.x * W), int(l.y * H)) for l in res.pose_landmarks.landmark]
+            for a, b in EDGES:
+                cv2.line(frame, pts[a], pts[b], (255, 255, 255), 2)
+            for k in range(11, 33):
+                cv2.circle(frame, pts[k], 3, (0, 200, 255), -1)
+        side = np.full((H, panel, 3), 30, np.uint8)
+        k = min(int(i / fps * TARGET_FPS), len(probs) - 1)
+        pr = probs[k]
+        if np.isfinite(pr).all():
+            top = int(pr.argmax())
+            ok_pred = true_label is None or names[top] == true_label
+            color = (80, 200, 80) if ok_pred else (60, 60, 230)
+            cv2.rectangle(frame, (0, 0), (W, 44), (0, 0, 0), -1)
+            cv2.putText(frame, f"{names[top]}  {pr[top]:.0%}", (10, 31),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
+            for j in np.argsort(-pr)[:6]:
+                y0 = 20 + 30 * list(np.argsort(-pr)).index(j)
+                cv2.putText(side, names[j], (8, y0 + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                            (230, 230, 230), 1)
+                cv2.rectangle(side, (165, y0), (165 + int(125 * pr[j]), y0 + 16),
+                              color if j == top else (150, 150, 150), -1)
+        if true_label:
+            cv2.putText(side, f"true: {true_label}", (8, H - 15), cv2.FONT_HERSHEY_SIMPLEX,
+                        0.45, (200, 200, 200), 1)
+        writer.write(np.hstack([frame, side]))
+        i += 1
+    writer.release()
+    pose.close()
+    print(f"  demo -> {out_path}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--render", action="store_true")
+    ap.add_argument("--video")
+    args = ap.parse_args()
+
+    if args.video:
+        predict, names, _ = load_final()
+        DEMO_DIR.mkdir(parents=True, exist_ok=True)
+        render(Path(args.video), DEMO_DIR / f"{Path(args.video).stem}_pred.mp4", predict, names)
+        return
+
+    evaluate()
+    if args.render:
+        predict, names, _ = load_final()
+        DEMO_DIR.mkdir(parents=True, exist_ok=True)
+        for video in sorted(TEST_VIDEO_DIR.glob("*/*")):
+            if video.suffix.lower() in {".mp4", ".mov", ".m4v"}:
+                render(video, DEMO_DIR / f"{video.parent.name}__{video.stem}.mp4",
+                       predict, names, true_label=video.parent.name)
 
 
 if __name__ == "__main__":
