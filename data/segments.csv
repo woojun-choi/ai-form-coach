@@ -1,0 +1,118 @@
+source,video_id,channel,exercise,class,start_s,end_s,crop,view,note
+youtube,YlmJJ_QGYtA,Activ Therapy Health Clinics,bss,bss_correct,58.0,103.0,,side,"""Proper technique"" checklist overlay; slow reps"
+youtube,YlmJJ_QGYtA,Activ Therapy Health Clinics,bss,bss_correct,112.0,130.0,,front,"""knee travels forward over 2nd toe"" cue overlay"
+youtube,ldam-in_I1k,Arend Gelders,bss,bss_correct,6.0,21.0,,oblique,pre-decided; mixed side/rear-oblique cuts
+youtube,Ir1Gv5DxrjU,ArielYu_Fit,bss,bss_correct,0.0,4.6,0-0.505,front,"left panel marked ✓; hip-width stance, vertical shin; ~2 reps"
+youtube,wcu8cuaepbo,Ascend Physical Therapy,bss,bss_correct,3.6,15.6,,side,goblet reps; title text 4-5s
+youtube,wcu8cuaepbo,Ascend Physical Therapy,bss,bss_correct,25.3,52.0,,side,goblet then DB reps
+youtube,PVU2fGcQqLk,Gym motivation Fitness Freek,bss,bss_correct,149.0,184.0,,oblique,"vertical video with blurred side bars; dumbbell BSS reps, several cuts between near-identical clips; looks possibly AI-generated"
+youtube,oNStgs_kmkY,Health & High Performance,bss,bss_correct,5.0,12.3,,side,vertical-shin version (on-screen cue)
+youtube,oNStgs_kmkY,Health & High Performance,bss,bss_correct,14.5,19.5,,side,forward-trunk-lean version (on-screen cue)
+youtube,vLuhN_glFZ8,J2FIT,bss,bss_correct,24.0,35.2,,oblique,bodyweight-DB reps; brief zoom-in cuts
+youtube,vLuhN_glFZ8,J2FIT,bss,bss_correct,40.0,51.2,,oblique,DB reps; brief zoom-in cuts
+youtube,rBMh3VBgtZs,KC FITNESS,bss,bss_correct,0.0,3.5,0.525-1,side,"right panel marked ✓; longer stance, vertical-ish shin; rear foot may be cut at right edge"
+youtube,aaedFPjQXsw,Kelly Brown,bss,bss_correct,31.0,51.0,,oblique,DB reps with deliberate forward lean (glute bias)
+youtube,aaedFPjQXsw,Kelly Brown,bss,bss_correct,51.2,64.5,,oblique,DB reps front-oblique; forward lean
+youtube,hmi8OGC5Wnw,Lis Licorini,bss,bss_correct,0.0,10.8,,oblique,"dumbbell BSS reps, knee tracks toes; slight handheld zoom"
+youtube,dzxnFWdd7gI,Martha Theirl,bss,bss_correct,0.0,22.0,,front,pre-decided
+youtube,ATt4-rr3_ZU,Mobility Doc,bss,bss_correct,137.5,153.0,,front,bodyweight BSS reps; one zoom cut ~146s
+youtube,ATt4-rr3_ZU,Mobility Doc,bss,bss_correct,229.5,245.0,,front,kettlebell goblet BSS reps
+youtube,ATt4-rr3_ZU,Mobility Doc,bss,bss_correct,259.0,282.0,,front,dumbbell BSS reps; zoom cuts; captions
+youtube,_BfI_7IESm4,Remedial Motion,bss,bss_correct,11.0,19.0,,side,pre-decided
+youtube,rrcJy4gI9ro,Rich-Life,bss,bss_correct,35.5,55.4,,front,slow DB reps with bottom pauses
+youtube,rrcJy4gI9ro,Rich-Life,bss,bss_correct,56.0,61.4,,oblique,DB reps
+youtube,rrcJy4gI9ro,Rich-Life,bss,bss_correct,61.8,67.3,,oblique,DB reps rear-oblique
+youtube,Xf9uUYMr51Y,STRONG ATHLETE,bss,bss_correct,73.3,88.7,,oblique,DB reps front-oblique
+youtube,b5Q_oWFjmX0,Shaina Kuhn,bss,bss_correct,58.0,63.2,,side,"""CORRECT FORM"" overlay"
+youtube,b5Q_oWFjmX0,Shaina Kuhn,bss,bss_correct,63.7,69.6,,oblique,"""CORRECT FORM"" overlay"
+youtube,Iq1m5L6Nogk,Sports Rehab Expert,bss,bss_correct,35.5,51.8,,side,bodyweight BSS reps after split-screen intro ends (~35.3s); stance adjusts slightly early
+youtube,Iq1m5L6Nogk,Sports Rehab Expert,bss,bss_correct,71.0,84.2,,front,"bodyweight BSS reps facing camera, knee over foot; follows arrow-annotated hip-shift/trunk-lean demo (52-70.5) which is NOT valgus and was excluded"
+youtube,Iq1m5L6Nogk,Sports Rehab Expert,bss,bss_correct,84.6,116.5,,side,"BSS reps (bodyweight then holding object), fixed camera"
+youtube,U0rgvdu8U28,The Wonder Drop,bss,bss_correct,44.5,50.7,,side,"compilation clip: woman, bodyweight BSS on couch"
+youtube,U0rgvdu8U28,The Wonder Drop,bss,bss_correct,77.0,90.7,,oblique,"compilation clip: woman with dumbbells, rear foot on bench; text overlays"
+youtube,U0rgvdu8U28,The Wonder Drop,bss,bss_correct,144.0,152.7,,side,compilation clip: man in blue with dumbbells; other clips of him skipped (head/feet cropped)
+youtube,U0rgvdu8U28,The Wonder Drop,bss,bss_correct,153.2,163.6,,side,"compilation clip: man in black tank, goblet BSS; green 'correct' overlays (ellipse/arrows)"
+youtube,7TtbyQ8wQqI,billyrobbinfit,bss,bss_correct,0.0,12.0,,side,pre-decided
+youtube,48Zg7td3MqQ,trainwell,bss,bss_correct,96.0,110.3,,side,bodyweight reps
+youtube,Ir1Gv5DxrjU,ArielYu_Fit,bss,bss_wrong,0.0,4.6,0.535-1,front,"(a) valgus, mild: right panel marked ✗ ('know the difference', knee discomfort); rear foot directly in line behind front foot, front knee drifts medially over the ankle at the bottom; ~2 reps; moderate confidence (subtle)"
+youtube,rBMh3VBgtZs,KC FITNESS,bss,bss_wrong,0.0,3.5,0-0.52,side,"(b) stance error: left panel marked ✗ (red knee highlight); short stance, front knee travels far past toes, heel stays mostly down; ~1 rep + bottom hold; split screen, rear foot near panel border"
+youtube,b5Q_oWFjmX0,Shaina Kuhn,bss,bss_wrong,79.3,84.3,,front,"front knee caving inward (""INCORRECT FORM - KNEE CAVING IN"" overlay)"
+youtube,cclUh49qOww,BELLS OF STEEL,deadlift,deadlift_correct,0.0,6.2,,diagonal,"one rep lower+pull, neutral spine; cut at 6.3"
+youtube,cclUh49qOww,BELLS OF STEEL,deadlift,deadlift_correct,82.0,91.0,,diagonal,setup + one pull + lockout; shot 81.5-93.8; caption text first seconds
+youtube,te5HwltB8SE,BenchmarkStrength,deadlift,deadlift_correct,0.0,11.5,,side,"conventional reps, chest up flat back; slightly handheld/zooming camera"
+youtube,GMVUfwqLtjM,Dom The Fitness Dietitian,deadlift,deadlift_correct,1.0,28.0,,side,"flat back, bar close; single continuous shot"
+youtube,jsh1jlaK-O8,Dr. Allan Bacon,deadlift,deadlift_correct,18.0,71.0,,diagonal,"many reps, flat back; cue text overlay top-left"
+youtube,WEywBCN6jto,Heather Robertson,deadlift,deadlift_correct,27.8,37.0,,side,"dumbbell RDL, 2 reps after caption 'how to properly fix these mistakes'; flat back; vertical video"
+youtube,qg2sRktAUZk,RehabFix,deadlift,deadlift_correct,0.0,10.5,0.5-1,side,right panel marked with green check; flat back
+youtube,9yYlM74TV5Y,Saif Haquz,deadlift,deadlift_correct,6.0,9.3,,side,"refined from 7-12: overlay shows straight back 6-9.5; 10-11 overlay curves (rounded demo, too short to label); zoomed shot, feet hidden behind plate"
+youtube,ay-0WF5p3rQ,ShootHoot Fitness,deadlift,deadlift_correct,33.0,43.5,0.6-1,side,right panel under 'Right' arrow and check
+youtube,OPn6pTOehSE,Spartan Strength Camp,deadlift,deadlift_correct,2.0,19.0,,diagonal,front-diagonal; back hard to judge from front (previously decided)
+youtube,IdERJlKGIRA,Zenith Performance Physical Therapy,deadlift,deadlift_correct,69.0,77.0,,side,"barbell conventional, setup + one rep to lockout; flat back; long setup pause"
+youtube,IdERJlKGIRA,Zenith Performance Physical Therapy,deadlift,deadlift_correct,88.5,94.5,,side,barbell single rep; flat back
+youtube,IdERJlKGIRA,Zenith Performance Physical Therapy,deadlift,deadlift_correct,106.0,118.0,,side,barbell; long setup with hip-height adjustments then pull to lockout ~114; flat back
+youtube,WEywBCN6jto,Heather Robertson,deadlift,deadlift_roundback,3.6,10.4,,side,"dumbbell RDL; caption calls it a common mistake (rounding shoulders/back, chin tucked to chest); clearly rounded spine at bottom 6.5-8.5; vertical video"
+youtube,qg2sRktAUZk,RehabFix,deadlift,deadlift_roundback,0.0,10.5,0-0.5,side,"left panel marked with red X; rounded back, same lifter as the right panel"
+youtube,ay-0WF5p3rQ,ShootHoot Fitness,deadlift,deadlift_roundback,10.5,21.0,0-0.4,side,left panel under 'Wrong' arrow and X; rounded back
+youtube,p4pZcxBsddA,Testify Strength & Conditioning,deadlift,deadlift_roundback,6.5,21.0,,diagonal,red shirt; slow max-effort barbell grind with heavily rounded/hunched back; rear-diagonal view shows back well; fixed camera; ends at lockout
+youtube,p4pZcxBsddA,Testify Strength & Conditioning,deadlift,deadlift_roundback,44.8,54.3,,diagonal,"pink shirt; heavy pull with clearly rounded back, bar slow off floor; rear-diagonal; fixed camera, cut at 54.45"
+youtube,iVJo21Ev3_w,ridgefit,deadlift,deadlift_roundback,0.0,9.5,,side,clearly rounded (hunched) upper+lower back through repeated pulls; passers-by in background 0-3s
+youtube,zWwK79JIEo0,Physique Development,ohp,ohp_archback,3.0,11.5,,side,dumbbell press; on-screen ARCHING AT LOW BACK warning; vertical video; dumbbells/top of head cut at lockout
+youtube,nQDNzSEkMRc,PostureFlow,ohp,ohp_archback,101.5,107.0,,side,dumbbell press; red X marker; arched low back
+youtube,nQDNzSEkMRc,PostureFlow,ohp,ohp_archback,111.5,118.5,,side,dumbbell press; 2 reps clearly arched (no marker shown)
+youtube,KDPFg39RFQM,Remi Sovran,ohp,ohp_archback,50.0,60.5,,side,light bar; exaggerated back-extension mistake demo; text panel covers left of frame; hands/bar cut at top at lockout
+youtube,KDPFg39RFQM,Remi Sovran,ohp,ohp_archback,359.0,364.8,,side,light bar; 2 reps with clear lean-back/belly forward (earlier reps 343-358 ambiguous so excluded); hands cut at top
+youtube,l-eHkDR8WK0,Zac Cupples,ohp,ohp_archback,0.0,4.2,,side,barbell press; caption 'ever see someone arch their back during an overhead press' + red curve overlay on low back; near plate occludes torso at times; bar top cut at lockout
+youtube,cGnhixvC8uA,NASM,ohp,ohp_correct,0.0,11.3,,diagonal,barbell press demo; composited studio background
+youtube,I7ND5OficOo,OPEX Fitness,ohp,ohp_correct,0.0,9.3,,front,strict barbell press; slight diagonal-front; title overlay bottom-left
+youtube,zWwK79JIEo0,Physique Development,ohp,ohp_correct,12.5,19.3,,side,dumbbell press; on-screen CORE ENGAGED check; vertical video; dumbbells/top of head cut at lockout
+youtube,nQDNzSEkMRc,PostureFlow,ohp,ohp_correct,52.0,58.5,,front,dumbbell press; single rep intro demo
+youtube,nQDNzSEkMRc,PostureFlow,ohp,ohp_correct,91.0,101.5,,side,dumbbell press; green check marker; Mistake 1 Arching Low Back section
+youtube,nQDNzSEkMRc,PostureFlow,ohp,ohp_correct,211.5,219.5,,front,dumbbell press; green check (shoulder-shrug section correct version)
+youtube,KDPFg39RFQM,Remi Sovran,ohp,ohp_correct,264.0,273.5,,side,light bar; ribs-down braced demo after solution text; text panel on left; hands cut at top at lockout
+youtube,gyYysc3qWJs,Testosterone Nation,ohp,ohp_correct,0.0,6.2,,side,captioned Good Form; small letterboxed video with caption
+youtube,l-eHkDR8WK0,Zac Cupples,ohp,ohp_correct,80.4,84.3,,side,barbell press after cue 'recheck your overhead press making one slight adjustment'; torso upright at lockout; plate occludes torso early
+youtube,l-eHkDR8WK0,Zac Cupples,ohp,ohp_correct,103.1,108.3,,diagonal,"barbell press, upright torso; caption about reducing need to arch; moderate confidence"
+youtube,cGIEZFcA-iw,BurbNBougie,pushup,pushup_correct,45.0,70.5,,diagonal,handheld camera slight pan; feet near left edge
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,1.0,13.4,,diagonal,intro reps; slight zoom drift
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,31.8,48.5,,side,body position section
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,68.8,90.9,,side,arm position section; small red arrow overlays
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,91.4,103.4,,front,before elbow-flare X demo
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,113.0,123.4,,front,check-mark reps
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,155.8,164.4,,side,protraction text overlay
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,183.0,193.4,,side,check-mark summary reps; text overlay
+youtube,IODxDxX7oi4,Calisthenicmovement,pushup,pushup_correct,193.8,200.0,,diagonal,closing reps
+youtube,s1X8e4JFdbE,Jack Hanrahan Fitness,pushup,pushup_correct,92.0,107.0,,side,demo reps with captions
+youtube,s1X8e4JFdbE,Jack Hanrahan Fitness,pushup,pushup_correct,107.5,126.0,,side,demo reps with captions
+youtube,s1X8e4JFdbE,Jack Hanrahan Fitness,pushup,pushup_correct,133.0,143.5,,side,demo reps; a few quick cuts between similar side angles
+youtube,s1X8e4JFdbE,Jack Hanrahan Fitness,pushup,pushup_correct,144.0,150.8,,side,demo reps
+youtube,Yd1grZkAark,Squat University,pushup,pushup_correct,57.7,63.2,,side,"one rep, straight line; editorial punch-in zoom 59.8-60.4"
+youtube,Yd1grZkAark,Squat University,pushup,pushup_correct,76.0,80.6,,side,top plank then one rep; straight body; punch-in zoom ~78-79.5
+youtube,Yd1grZkAark,Squat University,pushup,pushup_correct,156.9,164.2,,side,"slow eccentric with countdown overlay, mostly lowering/bottom hold; straight body; slow camera zoom-in"
+youtube,M32T4g1Epdo,Testosterone Nation,pushup,pushup_correct,27.0,43.0,,side,second set; body flat at bottom and straight at top; baggy pants
+youtube,geDnKLneHV4,Andrew Kwong (DeltaBolic),pushup,pushup_hipsag,16.9,19.6,,side,Sagging lower body X demo; ~2.7 s static sagged hold; vertical video; red curve overlay; feet near left edge
+youtube,rKROY8wvapU,Body Solutions London,pushup,pushup_hipsag,0.0,10.0,,side,"3 reps; no text overlay; hips drop to near floor at bottom while shoulders stay high (banana), slight sag even at top; fixed outdoor camera"
+youtube,s1X8e4JFdbE,Jack Hanrahan Fitness,pushup,pushup_hipsag,181.2,185.8,,side,Hip Sagging caption; sagged top + one sagged rep (talking hold 186-199 excluded)
+youtube,M32T4g1Epdo,Testosterone Nation,pushup,pushup_hipsag,11.0,16.5,,side,worm-like reps; hips stay low while chest rises (talking during set; sagged top hold 16.5-22 excluded)
+youtube,Y1axun5v88s,ACTIVCORE,squat,squat_correct,8.8,21.5,,front,on-screen 'Correct squat form without valgus collapse' + check marks; knees track toes; depth slightly above parallel
+youtube,LpnCDCaMsFU,BenchmarkStrength,squat,squat_correct,7.0,18.0,,diagonal,barbell back squat reps from rear diagonal; good depth
+youtube,ZLJBfYF_oO0,Born Fitness,squat,squat_correct,0.8,3.8,,front,bodyweight squat wide shot (text panel on right); close-up cut 4-8s excluded
+youtube,ZLJBfYF_oO0,Born Fitness,squat,squat_correct,8.4,11.8,,front,bodyweight squat wide shot after close-up cut
+youtube,fjuZGrlWLbY,Fitness Culture,squat,squat_correct,151.5,162.3,,front,"barbell front squat, athlete alone in frame, knees out, parallel or deeper; a few camera-angle cuts (all front)"
+youtube,fjuZGrlWLbY,Fitness Culture,squat,squat_correct,210.0,218.8,,front,"barbell front squat reps, athlete alone; same setup as 151-162"
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,0.0,7.8,,front,bodyweight squat demo; knees track toes; thighs parallel
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,8.2,16.4,,side,bodyweight squat demo; neutral back; parallel depth
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,17.0,24.4,,front,bodyweight squat demo; knees out
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,25.0,33.4,,side,bodyweight squat demo; neutral back
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,34.0,41.4,,front,bodyweight squat demo while caption says avoid knee collapse; knees stay out
+youtube,LLyhvvdcLB8,Horton Barbell,squat,squat_correct,42.0,47.5,,side,bodyweight squat demo; ends before logo card
+youtube,C39qv4Bj95w,Max Euceda,squat,squat_correct,9.8,12.8,,front,single deep bodyweight rep; knees pushed out
+youtube,C39qv4Bj95w,Max Euceda,squat,squat_correct,24.8,27.8,,front,single deep bodyweight rep; knees pushed out
+youtube,C39qv4Bj95w,Max Euceda,squat,squat_correct,36.8,39.8,,front,single deep bodyweight rep; knees pushed out
+youtube,IlCIfSZra74,MensGarage,squat,squat_correct,8.5,40.5,,side,barbell back squat reps to parallel; starts after camera reframe (walkout/pan before 8s)
+youtube,JjlzSPg4djc,Michael Elrod-Erickson,squat,squat_correct,74.2,80.8,,oblique,"barbell tempo squat, one slow rep to ~parallel; zoom changes within; captions"
+youtube,JjlzSPg4djc,Michael Elrod-Erickson,squat,squat_correct,88.5,93.4,,front,"barbell paused tempo squat, one rep to ~parallel; captions"
+youtube,tk2lWSP8qFQ,ACA Rehab Council,squat,squat_kneecave,36.5,50.5,,front,overhead squat assessment in valgus-correction video; knees cave on descent/ascent; 2nd person crouched at left
+youtube,Y1axun5v88s,ACTIVCORE,squat,squat_kneecave,0.0,8.6,,front,"on-screen 'Squat with a valgus collapse' + X mark (pink X box overlays knees ~4-6.5s); bodyweight, shallow-moderate depth; small zoom cuts"
+youtube,e5YZ90U5AXw,Squat University,squat,squat_kneecave,4.6,7.6,,front,"back squat, on-screen ✗ + red arrows at knees, caption 'one of the most common problems when squatting is knee cave'; descent + caved bottom hold + rise"
+youtube,e5YZ90U5AXw,Squat University,squat,squat_kneecave,8.6,12.0,,front,"same athlete, knees caved at bottom with 'Symptom'/'Problem' annotations (feet collapsing); mostly bottom hold"
+youtube,ORsIM6ehtvI,Zac Cupples,squat,squat_kneecave,15.6,18.4,,front,2.8s bodyweight squat with knees collapsing inward; red knee markers + caption 'problem if it happens at lower intensities'; short but clear

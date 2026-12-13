@@ -1,0 +1,12 @@
+{
+  "bss_correct": 0,
+  "bss_wrong": 1,
+  "deadlift_correct": 2,
+  "deadlift_roundback": 3,
+  "ohp_archback": 4,
+  "ohp_correct": 5,
+  "pushup_correct": 6,
+  "pushup_hipsag": 7,
+  "squat_correct": 8,
+  "squat_kneecave": 9
+}
