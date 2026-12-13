@@ -1,0 +1,10 @@
+exp,builds_on,change,window_acc,macro_f1,clip_acc,exercise_acc,form_acc_given_exercise
+E0,-,baseline MLP on raw keypoints,0.790 ± 0.067,0.500 ± 0.057,0.750 ± 0.076,0.929 ± 0.045,0.850 ± 0.048
+E1,E0,body-centred normalised coordinates,0.730 ± 0.076,0.414 ± 0.050,0.739 ± 0.065,0.909 ± 0.058,0.803 ± 0.061
+E2,E1,+ joint-angle / form features,0.720 ± 0.052,0.425 ± 0.045,0.718 ± 0.045,0.922 ± 0.055,0.783 ± 0.057
+E3,E2,temporal model: GRU instead of MLP,0.786 ± 0.079,0.478 ± 0.049,0.749 ± 0.068,0.935 ± 0.046,0.841 ± 0.077
+E4,E2,temporal model: TCN instead of MLP,0.730 ± 0.061,0.436 ± 0.058,0.725 ± 0.035,0.915 ± 0.066,0.800 ± 0.062
+E5,E3,+ left/right mirror augmentation + class-balanced loss,0.786 ± 0.068,0.513 ± 0.066,0.792 ± 0.041,0.959 ± 0.022,0.819 ± 0.070
+E6,E3,angle features only (no coordinates),0.784 ± 0.064,0.473 ± 0.045,0.775 ± 0.048,0.928 ± 0.027,0.845 ± 0.055
+E7,E5,"two-stage: exercise classifier, then balanced correct-vs-mistake per exercise",0.777 ± 0.088,0.475 ± 0.086,0.767 ± 0.068,0.957 ± 0.019,0.812 ± 0.090
+E8,E7,+ time-warp / joint-jitter augmentation (2 extra copies per window),0.790 ± 0.088,0.488 ± 0.079,0.780 ± 0.080,0.960 ± 0.015,0.822 ± 0.090

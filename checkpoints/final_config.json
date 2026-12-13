@@ -1,0 +1,32 @@
+{
+ "exp": "E5",
+ "change": "+ left/right mirror augmentation + class-balanced loss",
+ "config": {
+  "model": "gru",
+  "features": "norm+angles",
+  "standardize": true,
+  "mirror": true,
+  "class_weight": true,
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 64,
+  "weight_decay": 0.0,
+  "two_stage": false,
+  "augment": 0
+ },
+ "classes": [
+  "bss_correct",
+  "bss_wrong",
+  "deadlift_correct",
+  "deadlift_roundback",
+  "ohp_archback",
+  "ohp_correct",
+  "pushup_correct",
+  "pushup_hipsag",
+  "squat_correct",
+  "squat_kneecave"
+ ],
+ "groups": null,
+ "seq_len": 30,
+ "n_features": 115
+}
