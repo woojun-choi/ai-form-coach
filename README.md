@@ -10,7 +10,7 @@ Video-based classification of **correct vs. wrong exercise form** from MediaPipe
 | Deadlift | neutral spine, bar close | rounded lower back |
 | Overhead press | ribs down, body straight | lower back over-arched |
 | Push-up | head–hips–ankles in one line | hips sag |
-| Pull-up | full range, legs still | kipping (leg swing) |
+| Bulgarian split squat | torso upright, front knee tracks over toes | front knee caves in |
 
 ## Data
 
