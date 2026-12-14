@@ -1,6 +1,6 @@
 {
- "exp": "E5",
- "change": "+ left/right mirror augmentation + class-balanced loss",
+ "exp": "E12",
+ "change": "+ synthetic mistakes made from correct reps of many people (0.5 per correct window)",
  "config": {
   "model": "gru",
   "features": "norm+angles",
@@ -12,7 +12,9 @@
   "batch": 64,
   "weight_decay": 0.0,
   "two_stage": false,
-  "augment": 0
+  "augment": 0,
+  "win": 2,
+  "synth": 0.5
  },
  "classes": [
   "bss_correct",
@@ -27,6 +29,6 @@
   "squat_kneecave"
  ],
  "groups": null,
- "seq_len": 30,
+ "seq_len": 60,
  "n_features": 115
 }
