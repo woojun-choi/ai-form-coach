@@ -4,9 +4,11 @@
     python scripts/p4_predict.py --render        # also write overlay videos to results/demo/
     python scripts/p4_predict.py --video path/to/clip.mp4   # predict a single new video
 
-Prediction unit: 1-second windows (30 frames, stride 15). A video's label is
-the class with the highest mean probability over its windows; the overlay
-shows the per-moment prediction so that wrong moments are visible.
+Prediction unit: windows of the length the model was trained on (final model:
+see checkpoints/final_config.json; baseline: 30 frames), stride 15 frames.
+A video's label is the class with the highest mean probability over its
+windows; the overlay shows the per-moment prediction so that wrong moments
+are visible.
 """
 import argparse
 import json
@@ -22,7 +24,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from features import make_features  # noqa: E402
+from features import join_windows, lengthen, make_features  # noqa: E402
 from models import ActionMLP, build_model  # noqa: E402
 from p1_2_post_processing import TARGET_FPS, process  # noqa: E402
 from p1_create_raw_keypoints import extract_3d_keypoints  # noqa: E402
@@ -44,11 +46,22 @@ def load_final():
     model.load_state_dict(ck["state_dict"])
     model.eval()
 
-    def predict(windows):
-        F = np.stack([make_features(w, cfg["config"]["features"]) for w in windows])
+    n = cfg["config"].get("win", 1)
+
+    def predict(windows, clip=None):
+        """windows: 1 s windows (30, 33, 3) in time order; clip: clip id of each.
+        Returns (probabilities, index of the first 1 s window of each model window)."""
+        windows = np.asarray(windows)
+        clip = np.zeros(len(windows), int) if clip is None else np.asarray(clip)
+        rows = lengthen(clip, n)
+        if len(rows) == 0:
+            return np.zeros((0, len(cfg["classes"]))), rows[:, 0]
+        long = join_windows(windows, rows)
+        F = np.stack([make_features(w, cfg["config"]["features"]) for w in long])
         X = torch.tensor((F - ck["mean"]) / ck["std"], dtype=torch.float32)
         with torch.no_grad():
-            return torch.softmax(model(X), 1).numpy()
+            return torch.softmax(model(X), 1).numpy(), rows[:, 0]
+    predict.window_frames = SEQ_LENGTH * n
     return predict, cfg["classes"], cfg["exp"]
 
 
@@ -57,10 +70,12 @@ def load_baseline(n_classes):
     model.load_state_dict(torch.load(CKPT / "best_mlp.pth", weights_only=True))
     model.eval()
 
-    def predict(windows):
-        X = torch.tensor(np.stack(windows).reshape(len(windows), SEQ_LENGTH, 99))
+    def predict(windows, clip=None):
+        X = torch.tensor(np.stack(windows).reshape(len(windows), SEQ_LENGTH, 99),
+                         dtype=torch.float32)
         with torch.no_grad():
-            return torch.softmax(model(X), 1).numpy()
+            return torch.softmax(model(X), 1).numpy(), np.arange(len(windows))
+    predict.window_frames = SEQ_LENGTH
     return predict
 
 
@@ -72,19 +87,21 @@ def evaluate():
     OUT.mkdir(parents=True, exist_ok=True)
     summary, per_video = {}, []
     for tag, fn in models.items():
-        prob = fn(list(X))
+        prob, idx = fn(X, clip)
+        y_m, clip_m = y[idx], clip[idx]
         p = prob.argmax(1)
-        cy, cp = clip_level(prob, y, clip)
-        summary[tag] = {"window_acc": float((p == y).mean()), "video_acc": float((cy == cp).mean()),
-                        "n_videos": int(len(cy)), "n_windows": int(len(y))}
+        cy, cp = clip_level(prob, y_m, clip_m)
+        summary[tag] = {"window_acc": float((p == y_m).mean()),
+                        "video_acc": float((cy == cp).mean()),
+                        "n_videos": int(len(cy)), "n_windows": int(len(y_m))}
         slug = "final" if tag.startswith("final") else "baseline"
-        plot_cm(y, p, names, f"Test (own recordings) - {tag}\nwindow acc {summary[tag]['window_acc']:.3f}, "
+        plot_cm(y_m, p, names, f"Test (own recordings) - {tag}\nwindow acc {summary[tag]['window_acc']:.3f}, "
                 f"video acc {summary[tag]['video_acc']:.3f} ({len(cy)} videos)",
                 OUT / f"confusion_matrix_{slug}.png")
-        for c, (t, pr) in enumerate(zip(cy, cp)):
+        for c, t, pr in zip(np.unique(clip_m), cy, cp):
             per_video.append({"model": tag, "video": clip_names[c], "true": names[t],
                               "pred": names[pr],
-                              "confidence": float(prob[clip == c].mean(0).max())})
+                              "confidence": float(prob[clip_m == c].mean(0).max())})
     json.dump({"summary": summary, "per_video": per_video}, open(OUT / "test_metrics.json", "w"),
               indent=1)
     for k, v in summary.items():
@@ -100,14 +117,15 @@ EDGES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (
          (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32), (27, 29), (28, 30)]
 
 
-def frame_probs(seq_len_frames, window_probs):
-    """Average the probabilities of every window covering each 30-fps frame."""
+def frame_probs(seq_len_frames, window_probs, starts, length):
+    """Average the probabilities of every window covering each 30-fps frame.
+    starts: index of each window's first 1 s window (its start frame / STRIDE)."""
     acc = np.zeros((seq_len_frames, window_probs.shape[1]))
     cnt = np.zeros(seq_len_frames)
-    for k, pr in enumerate(window_probs):
+    for k, pr in zip(starts, window_probs):
         s = k * STRIDE
-        acc[s:s + SEQ_LENGTH] += pr
-        cnt[s:s + SEQ_LENGTH] += 1
+        acc[s:s + length] += pr
+        cnt[s:s + length] += 1
     cnt[cnt == 0] = np.nan
     return acc / cnt[:, None]
 
@@ -119,7 +137,8 @@ def render(video, out_path, predict, names, true_label=None):
     extract_3d_keypoints(video, tmp)
     seq, _ = process(tmp)
     windows = create_sequences(seq)
-    probs = frame_probs(len(seq), predict(windows))
+    prob, starts = predict(windows)
+    probs = frame_probs(len(seq), prob, starts, predict.window_frames)
 
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30

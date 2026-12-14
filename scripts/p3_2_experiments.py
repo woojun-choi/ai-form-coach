@@ -31,7 +31,7 @@ from sklearn.metrics import confusion_matrix, f1_score
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from features import make_features, mirror  # noqa: E402
+from features import join_windows, lengthen, make_features, mirror, synthesize_mistake  # noqa: E402
 from models import build_model  # noqa: E402
 
 DATA = ROOT / "data" / "dataset"
@@ -42,7 +42,7 @@ SEEDS = 3  # every experiment = 5 folds x 3 seeds, to separate real effects from
 # name: (builds_on, what changes, config)
 BASE = dict(model="mlp", features="raw", standardize=False, mirror=False,
             class_weight=False, epochs=30, lr=1e-3, batch=16, weight_decay=0.0,
-            two_stage=False, augment=0)
+            two_stage=False, augment=0, win=1, synth=0.0)
 EXPERIMENTS = {
     "E0": ("-", "baseline MLP on raw keypoints", dict(BASE)),
     "E1": ("E0", "body-centred normalised coordinates",
@@ -64,7 +64,34 @@ EXPERIMENTS = {
     "E8": ("E7", "+ time-warp / joint-jitter augmentation (2 extra copies per window)",
            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
                 mirror=True, class_weight=True, two_stage=True, augment=2)),
+    "E9": ("E5", "ablation: raw coordinates instead of normalised coordinates + angles",
+           dict(BASE, features="raw", standardize=True, model="gru", batch=64,
+                mirror=True, class_weight=True)),
+    "E10": ("E5", "2 s windows (60 frames) so that a window holds a whole repetition",
+            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
+                 mirror=True, class_weight=True, win=2)),
+    "E11": ("E10", "3 s windows (90 frames)",
+            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
+                 mirror=True, class_weight=True, win=3)),
+    "E12": ("E10", "+ synthetic mistakes made from correct reps of many people (0.5 per correct window)",
+            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
+                 mirror=True, class_weight=True, win=2, synth=0.5)),
 }
+
+
+_win_cache = {}
+
+
+def with_window(data, n):
+    """Dataset with windows n x 30 frames long (built from consecutive 1 s windows).
+    Cached so that the arrays (and their feature cache entries) stay alive."""
+    if n == 1:
+        return data
+    if n not in _win_cache:
+        rows = lengthen(data["clip"], n)
+        _win_cache[n] = {"X": join_windows(data["X"], rows),
+                         **{k: data[k][rows[:, 0]] for k in ("y", "fold", "clip")}}
+    return _win_cache[n]
 
 
 def exercise_of(name):
@@ -186,8 +213,9 @@ def plot_cm(y, p, names, title, path):
     plt.tight_layout(); plt.savefig(path, dpi=120); plt.close()
 
 
-def training_set(cfg, X, y, idx, seed=0):
-    """Features of X[idx] plus the configured extra copies (mirror, augmentation)."""
+def training_set(cfg, X, y, idx, seed=0, names=None):
+    """Features of X[idx] plus the configured extra copies (mirror, augmentation,
+    synthetic mistakes)."""
     F = features(X, cfg["features"])
     parts, labels = [F[idx]], [y[idx]]
     if cfg["mirror"]:
@@ -198,11 +226,22 @@ def training_set(cfg, X, y, idx, seed=0):
         aug = [augment_window(w, rng) for w in X[idx]]
         parts.append(np.stack([make_features(w, cfg["features"]) for w in aug]).astype(np.float32))
         labels.append(y[idx])
+    if cfg["synth"]:
+        # correct window of exercise e -> synthetic window labelled as e's mistake class
+        mistake = {names.index(n): next(i for i, m in enumerate(names)
+                                        if exercise_of(m) == exercise_of(n) and m != n)
+                   for n in names if n.endswith("_correct")}
+        src = [i for i in np.where(idx)[0] if y[i] in mistake]
+        src = rng.choice(src, int(cfg["synth"] * len(src)), replace=False)
+        syn = [synthesize_mistake(X[i], exercise_of(names[y[i]]), rng) for i in src]
+        parts.append(np.stack([make_features(w, cfg["features"]) for w in syn]).astype(np.float32))
+        labels.append(np.array([mistake[y[i]] for i in src]))
     return np.concatenate(parts), np.concatenate(labels)
 
 
 def run(exp, data, names):
     parent, change, cfg = EXPERIMENTS[exp]
+    data = with_window(data, cfg["win"])
     X, y, fold, clip = data["X"], data["y"], data["fold"], data["clip"]
     F = features(X, cfg["features"])
     ex = np.array([exercise_of(n) for n in names])
@@ -213,7 +252,7 @@ def run(exp, data, names):
     for seed in range(SEEDS):
         for f in range(fold.max() + 1):
             tr, va = fold != f, fold == f
-            Xtr, ytr = training_set(cfg, X, y, tr, seed=100 * seed + f)
+            Xtr, ytr = training_set(cfg, X, y, tr, seed=100 * seed + f, names=names)
             model, mean, std, curve = train_model(cfg, Xtr, ytr, len(names), F[va], y[va],
                                                   seed=100 * seed + f, groups=groups)
             prob = predict(model, F[va], mean, std)
@@ -302,10 +341,11 @@ def plot_summary():
 
 def train_final(exp, data, names):
     _, change, cfg = EXPERIMENTS[exp]
+    data = with_window(data, cfg["win"])
     X, y = data["X"], data["y"]
     F = features(X, cfg["features"])
     groups = exercise_groups(names) if cfg["two_stage"] else None
-    Xtr, ytr = training_set(cfg, X, y, np.ones(len(y), bool))
+    Xtr, ytr = training_set(cfg, X, y, np.ones(len(y), bool), names=names)
     model, mean, std, _ = train_model(cfg, Xtr, ytr, len(names), groups=groups)
     CKPT.mkdir(exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "mean": mean, "std": std},

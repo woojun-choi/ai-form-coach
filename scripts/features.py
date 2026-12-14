@@ -114,3 +114,99 @@ def mirror(window):
     out = window[:, MIRROR].copy()
     out[..., 0] *= -1
     return out
+
+
+def lengthen(clip, n):
+    """Indices to build windows of n x 30 frames from consecutive 30-frame windows.
+
+    With stride 15, windows i and i+2 of the same clip are back to back, so
+    concatenating i, i+2, ..., i+2(n-1) gives a gap-free window n times longer.
+    clip: clip id of every 30-frame window (windows of a clip are consecutive).
+    Returns an (M, n) index array; row k = the windows to concatenate.
+    """
+    rows = []
+    for i in range(len(clip)):
+        last = i + 2 * (n - 1)
+        if last < len(clip) and clip[last] == clip[i]:
+            rows.append([i + 2 * j for j in range(n)])
+    return np.asarray(rows, dtype=int).reshape(-1, n)
+
+
+def join_windows(X, rows):
+    """X: (N, 30, ...) windows, rows from lengthen() -> (M, 30 n, ...)."""
+    return np.concatenate([X[rows[:, j]] for j in range(rows.shape[1])], axis=1)
+
+
+# ------------------------------------------------ synthetic mistakes (training only)
+def _rotate(points, center, axis, angle):
+    """Rodrigues rotation of points (..., 3) about `axis` (3,) through `center` (3,)."""
+    k = axis / (np.linalg.norm(axis) + 1e-8)
+    v = points - center
+    cos, sin = np.cos(angle), np.sin(angle)
+    return center + v * cos + np.cross(k, v) * sin + np.outer((v @ k), k).reshape(v.shape) * (1 - cos)
+
+
+def _frame_axes(w):
+    """Per-window lateral (left->right hip) and facing direction, both horizontal."""
+    lat = (w[:, R_HIP] - w[:, L_HIP]).mean(0)
+    lat[1] = 0
+    lat /= np.linalg.norm(lat) + 1e-8
+    face = (w[:, NOSE] - (w[:, L_SH] + w[:, R_SH]) / 2).mean(0)
+    face[1] = 0
+    face -= (face @ lat) * lat
+    face /= np.linalg.norm(face) + 1e-8
+    return lat, face
+
+
+def _knee_cave(w, knees, strength):
+    lat, _ = _frame_axes(w)
+    hip_w = np.linalg.norm(w[:, R_HIP] - w[:, L_HIP], axis=-1)
+    out = w.copy()
+    for knee, hip, ank, sign in [(L_KNEE, L_HIP, L_ANK, 1), (R_KNEE, R_HIP, R_ANK, -1)]:
+        if knee not in knees:
+            continue
+        flex = np.clip((180 - _angle(w[:, hip], w[:, knee], w[:, ank])) / 90, 0, 1)
+        out[:, knee] += sign * lat * (strength * hip_w * flex)[:, None]
+    return out
+
+
+def synthesize_mistake(w, exercise, rng):
+    """Turn a CORRECT window (T, 33, 3; world coords, y up) into a plausible
+    version of that exercise's mistake by moving the joints that define it."""
+    hip = (w[:, L_HIP] + w[:, R_HIP]) / 2
+    sh = (w[:, L_SH] + w[:, R_SH]) / 2
+    torso = np.linalg.norm(sh - hip, axis=-1).mean()
+    upper = np.arange(0, 23)  # head, shoulders, arms, hands
+    if exercise == "squat":                      # both knees collapse inward
+        return _knee_cave(w, (L_KNEE, R_KNEE), rng.uniform(0.4, 0.8))
+    if exercise == "bss":                        # front knee (foot on the floor) caves in
+        front = L_KNEE if w[:, L_ANK, 1].mean() < w[:, R_ANK, 1].mean() else R_KNEE
+        return _knee_cave(w, (front,), rng.uniform(0.4, 0.8))
+    if exercise == "pushup":                     # hips sag toward the floor
+        out = w.copy()
+        d = rng.uniform(0.15, 0.35) * torso
+        out[:, [L_HIP, R_HIP], 1] -= d
+        out[:, [L_KNEE, R_KNEE], 1] -= d / 2
+        return out
+    lat, _ = _frame_axes(w)
+    # anterior (chest-side) direction of the trunk: nose offset minus its trunk component
+    trunk = (sh - hip).mean(0)
+    trunk /= np.linalg.norm(trunk) + 1e-8
+    ant = (w[:, NOSE] - sh).mean(0)
+    ant -= (ant @ trunk) * trunk
+    ant /= np.linalg.norm(ant) + 1e-8
+
+    def bend(pivot, angle, toward):
+        """rotate the upper body about `pivot` so the shoulders move along `toward`"""
+        c, s0 = pivot.mean(0), sh.mean(0)
+        sign = 1 if (_rotate(s0, c, lat, angle) - s0) @ toward > 0 else -1
+        out = w.copy()
+        for t in range(len(w)):
+            out[t, upper] = _rotate(w[t, upper], pivot[t], lat, sign * angle)
+        return out
+
+    if exercise == "ohp":                        # upper body leans back (lumbar arch)
+        return bend(hip, np.radians(rng.uniform(10, 22)), -ant)
+    if exercise == "deadlift":                   # upper back rounds: shoulders curl toward the chest side
+        return bend(hip + 0.45 * (sh - hip), np.radians(rng.uniform(15, 30)), ant)
+    raise ValueError(exercise)
