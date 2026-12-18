@@ -129,7 +129,7 @@ Per-class F1 of the mistake classes along the main line:
 
 ### Test (own recordings)
 
-Five phone recordings of one person (not in any training video), filmed after the training data was finished, in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **13 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were fixed and committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
+Five phone recordings, filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **13 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were fixed and committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
 
 | Model | Window acc | Video acc | Exercise acc (video) | Mistake videos caught |
 |---|---|---|---|---|
@@ -149,9 +149,9 @@ Five phone recordings of one person (not in any training video), filmed after th
 | lounge split squat, side | `bss_correct` | `bss_wrong` | ✓ |
 | lounge incline push-up | `pushup_correct` | ✓ | ✓ |
 
-What the test shows (13 segments of one person, so one segment = 7.7 points; the final model was **not** changed after seeing these results):
+What the test shows (only 13 segments, so one segment = 7.7 points; the final model was **not** changed after seeing these results):
 
-- **No mistake was caught by either model.** The rounded deadlift and the leaning press are exactly the two weakest mistakes in cross-validation (spine shape is not visible in the keypoints; a lean is a matter of degree). The press clip is also short (4.7 s, 4 windows).
+- **No mistake was caught by either model.** Rounding was already weak in cross-validation (F1 0.34; spine shape is not visible in the keypoints), but the knee cave was the best detected mistake there (F1 0.66) and was still missed here. The press clip is also short (4.7 s, 4 windows).
 - **E7 raises false alarms on correct form**, the cost already seen in cross-validation (`bss_correct` F1 0.96 → 0.84): the correct split squat is called `bss_wrong`/`squat_kneecave` in most windows, while the baseline gets it right.
 - **Movements that differ from the training videos are confused across exercises.** The deadlift with a bag goes down to the floor with the hips as low as in a squat → `squat_correct`; the knee-cave squat with the hands pushing the knees and the trunk folded forward → `deadlift_roundback`; the one-arm-at-a-time press with no weight at home → `squat_kneecave` (E7) in 15 of 16 windows.
 - The cross-validation ranking (E7 > baseline, clip accuracy 0.784 vs 0.711) did **not** carry over to this small, very different test set. A likely reason: E7 learned the YouTube way of moving more closely (3 s windows, synthetic knee cave), so movements unlike the training videos move it further; the simple 1 s baseline was more robust here.
