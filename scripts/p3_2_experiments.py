@@ -2,16 +2,18 @@
 
     python scripts/p3_2_experiments.py --exp E0 E1 ...   # run some
     python scripts/p3_2_experiments.py --all             # run all
-    python scripts/p3_2_experiments.py --final E5        # train final model on all data
+    python scripts/p3_2_experiments.py --final E7        # train final model on all data
 
-Each experiment changes ONE thing relative to the experiment it builds on
-(see EXPERIMENTS). Validation folds contain only YouTube channels (people,
-places) that are absent from the training folds.
+Each experiment changes ONE thing relative to the experiment it builds on,
+because of a problem found in that experiment's result (see EXPERIMENTS).
+Every experiment = 5 folds x 3 seeds. Validation folds contain only YouTube
+channels (people, places) that are absent from the training folds.
 
 Outputs
   results/experiments/<exp>/confusion_matrix.png   (summed over the 5 folds)
   results/experiments/<exp>/metrics.json
   results/experiments.csv                          (one row per experiment)
+  results/experiments.png, results/mistake_f1.png  (summary charts)
   checkpoints/final_model.pth, final_config.json   (with --final)
 """
 import argparse
@@ -39,43 +41,73 @@ RES = ROOT / "results" / "experiments"
 CKPT = ROOT / "checkpoints"
 SEEDS = 3  # every experiment = 5 folds x 3 seeds, to separate real effects from noise
 
-# name: (builds_on, what changes, config)
+# Main line: every experiment changes ONE thing in the previous one, because of a
+# problem (diagnosis) seen in the previous result. Experiments ending in "b"
+# are side branches that test an alternative or check a choice.
 BASE = dict(model="mlp", features="raw", standardize=False, mirror=False,
             class_weight=False, epochs=30, lr=1e-3, batch=16, weight_decay=0.0,
-            two_stage=False, augment=0, win=1, synth=0.0)
+            two_stage=False, win=1, synth=0.0)
+GRU = dict(model="gru", batch=64)
 EXPERIMENTS = {
-    "E0": ("-", "baseline MLP on raw keypoints", dict(BASE)),
-    "E1": ("E0", "body-centred normalised coordinates",
-           dict(BASE, features="norm", standardize=True)),
-    "E2": ("E1", "+ joint-angle / form features",
-           dict(BASE, features="norm+angles", standardize=True)),
-    "E3": ("E2", "temporal model: GRU instead of MLP",
-           dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64)),
-    "E4": ("E2", "temporal model: TCN instead of MLP",
-           dict(BASE, features="norm+angles", standardize=True, model="tcn", batch=64)),
-    "E5": ("E3", "+ left/right mirror augmentation + class-balanced loss",
-           dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                mirror=True, class_weight=True)),
-    "E6": ("E3", "angle features only (no coordinates)",
-           dict(BASE, features="angles", standardize=True, model="gru", batch=64)),
-    "E7": ("E5", "two-stage: exercise classifier, then balanced correct-vs-mistake per exercise",
-           dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                mirror=True, class_weight=True, two_stage=True)),
-    "E8": ("E7", "+ time-warp / joint-jitter augmentation (2 extra copies per window)",
-           dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                mirror=True, class_weight=True, two_stage=True, augment=2)),
-    "E9": ("E5", "ablation: raw coordinates instead of normalised coordinates + angles",
-           dict(BASE, features="raw", standardize=True, model="gru", batch=64,
-                mirror=True, class_weight=True)),
-    "E10": ("E5", "2 s windows (60 frames) so that a window holds a whole repetition",
-            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                 mirror=True, class_weight=True, win=2)),
-    "E11": ("E10", "3 s windows (90 frames)",
-            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                 mirror=True, class_weight=True, win=3)),
-    "E12": ("E10", "+ synthetic mistakes made from correct reps of many people (0.5 per correct window)",
-            dict(BASE, features="norm+angles", standardize=True, model="gru", batch=64,
-                 mirror=True, class_weight=True, win=2, synth=0.5)),
+    "E0": dict(builds_on="-",
+               diagnosis="starting point",
+               change="baseline MLP on raw keypoints, 1 s windows",
+               cfg=dict(BASE)),
+    "E1": dict(builds_on="E0",
+               diagnosis="the MLP flattens the 30 frames, so it cannot use the order of the movement",
+               change="temporal model: bidirectional GRU instead of the MLP",
+               cfg=dict(BASE, **GRU)),
+    "E1b": dict(builds_on="E0",
+                diagnosis="same as E1 - which temporal model?",
+                change="temporal model: dilated 1D-CNN (TCN) instead of the MLP",
+                cfg=dict(BASE, model="tcn", batch=64)),
+    "E2": dict(builds_on="E1",
+               diagnosis="errors are correct-vs-mistake confusions inside an exercise; raw "
+                         "coordinates change with body size and camera direction, while a "
+                         "mistake is defined by joint angles",
+               change="input: body-centred normalised coordinates + 16 coach angle features",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True)),
+    "E2b": dict(builds_on="E2",
+                diagnosis="check: are the coordinates still needed next to the angles?",
+                change="angle features only",
+                cfg=dict(BASE, **GRU, features="angles", standardize=True)),
+    "E3": dict(builds_on="E2",
+               diagnosis="mistake classes have 4-20x fewer windows than correct classes, so "
+                         "the model rarely predicts a mistake (low mistake recall)",
+               change="class-balanced cross-entropy loss",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                        class_weight=True)),
+    "E4": dict(builds_on="E3",
+               diagnosis="each mistake comes from a few videos, each with one fixed side "
+                         "(which leg is in front, which side faces the camera)",
+               change="left/right mirror augmentation",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                        class_weight=True, mirror=True)),
+    "E5": dict(builds_on="E4",
+               diagnosis="a mistake is visible only at one moment of a repetition (bottom of "
+                         "the squat / push-up), but a repetition takes 2-3 s: many 1 s windows "
+                         "of a mistake clip contain no mistake",
+               change="2 s windows (60 frames)",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                        class_weight=True, mirror=True, win=2)),
+    "E6": dict(builds_on="E5",
+               diagnosis="2 s helped; slow repetitions (Bulgarian split squat, deadlift) take "
+                         "about 3 s, so a 2 s window can still miss the bottom of the rep",
+               change="3 s windows (90 frames)",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                        class_weight=True, mirror=True, win=3)),
+    "E7": dict(builds_on="E6",
+               diagnosis="mistake F1 is still low: every mistake class comes from only 5-7 "
+                         "videos, while the correct classes come from 7-26 videos and 60+ people",
+               change="synthetic mistakes made from the correct reps of all people "
+                      "(0.5 per correct window, training folds only)",
+               cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                        class_weight=True, mirror=True, win=3, synth=0.5)),
+    "E7b": dict(builds_on="E7",
+                diagnosis="remaining errors are still inside an exercise",
+                change="two-stage model: exercise classifier, then correct-vs-mistake per exercise",
+                cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
+                         class_weight=True, mirror=True, win=3, synth=0.5, two_stage=True)),
 }
 
 
@@ -105,18 +137,6 @@ def exercise_groups(names):
         groups.setdefault(exercise_of(n), []).append(i)
     return list(groups.values())
 
-
-def augment_window(w, rng):
-    """Random speed change (0.8-1.25x, resampled back to the window length)
-    and small per-joint jitter. w: (T, 33, 3)."""
-    T = len(w)
-    speed = rng.uniform(0.8, 1.25)
-    src = np.clip((np.arange(T) - T / 2) * speed + T / 2, 0, T - 1)
-    lo = np.floor(src).astype(int)
-    hi = np.minimum(lo + 1, T - 1)
-    a = (src - lo)[:, None, None]
-    out = w[lo] * (1 - a) + w[hi] * a
-    return out + rng.normal(0, 0.01, size=(1, 33, 3)) + rng.normal(0, 0.003, size=out.shape)
 
 
 _feat_cache = {}
@@ -214,18 +234,13 @@ def plot_cm(y, p, names, title, path):
 
 
 def training_set(cfg, X, y, idx, seed=0, names=None):
-    """Features of X[idx] plus the configured extra copies (mirror, augmentation,
-    synthetic mistakes)."""
+    """Features of X[idx] plus the configured extra copies (mirror, synthetic mistakes)."""
     F = features(X, cfg["features"])
     parts, labels = [F[idx]], [y[idx]]
     if cfg["mirror"]:
         parts.append(features(X, cfg["features"], mirrored=True)[idx])
         labels.append(y[idx])
     rng = np.random.default_rng(seed)
-    for _ in range(cfg["augment"]):
-        aug = [augment_window(w, rng) for w in X[idx]]
-        parts.append(np.stack([make_features(w, cfg["features"]) for w in aug]).astype(np.float32))
-        labels.append(y[idx])
     if cfg["synth"]:
         # correct window of exercise e -> synthetic window labelled as e's mistake class
         mistake = {names.index(n): next(i for i, m in enumerate(names)
@@ -240,12 +255,14 @@ def training_set(cfg, X, y, idx, seed=0, names=None):
 
 
 def run(exp, data, names):
-    parent, change, cfg = EXPERIMENTS[exp]
+    e = EXPERIMENTS[exp]
+    parent, change, cfg = e["builds_on"], e["change"], e["cfg"]
     data = with_window(data, cfg["win"])
     X, y, fold, clip = data["X"], data["y"], data["fold"], data["clip"]
     F = features(X, cfg["features"])
     ex = np.array([exercise_of(n) for n in names])
     groups = exercise_groups(names)
+    mistakes = [i for i, n in enumerate(names) if not n.endswith("_correct")]
 
     all_y, all_p, all_prob, per_fold, curves = [], [], [], [], []
     t0 = time.time()
@@ -263,6 +280,10 @@ def run(exp, data, names):
                 "macro_f1": float(f1_score(y[va], p, average="macro")),
                 "clip_acc": float((cy == cp).mean()),
                 "exercise_acc": float((ex[p] == ex[y[va]]).mean()),
+            # the project's goal: telling a mistake apart (F1 of the mistake classes
+            # present in this fold)
+            "mistake_f1": float(f1_score(y[va], p, average="macro",
+                                         labels=[i for i in mistakes if (y[va] == i).any()])),
                 "form_acc_given_exercise": float(
                     (p == y[va])[ex[p] == ex[y[va]]].mean()),
             })
@@ -281,12 +302,38 @@ def run(exp, data, names):
             f"macro-F1 {summary['macro_f1'][0]:.3f} (5-fold x {SEEDS} seeds, unseen channels)",
             out / "confusion_matrix.png")
     per_class_f1 = f1_score(yy, pp, average=None, labels=range(len(names)))
-    json.dump({"builds_on": parent, "change": change, "config": cfg, "per_fold": per_fold,
+    json.dump({"builds_on": parent, "diagnosis": EXPERIMENTS[exp]["diagnosis"], "change": change,
+               "config": cfg, "per_fold": per_fold,
                "summary": summary, "val_curve_macro_f1": np.mean(curves, 0).tolist(),
                "per_class_f1": dict(zip(names, per_class_f1.round(3).tolist())),
                "seconds": round(time.time() - t0)},
               open(out / "metrics.json", "w"), indent=1)
     return summary, change, parent
+
+
+METRICS = ("acc", "macro_f1", "mistake_f1", "clip_acc", "exercise_acc")
+MAIN_LINE = ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7"]
+
+
+def plot_mistake_progress():
+    """F1 of every mistake class along the main line -> results/mistake_f1.png"""
+    rows = [(e, json.load(open(RES / e / "metrics.json"))["per_class_f1"])
+            for e in MAIN_LINE if (RES / e / "metrics.json").exists()]
+    if not rows:
+        return
+    classes = [c for c in rows[0][1] if not c.endswith("_correct")]
+    fig, ax = plt.subplots(figsize=(8, 4))
+    for c in classes:
+        ax.plot([e for e, _ in rows], [f[c] for _, f in rows], marker="o", label=c)
+    ax.plot([e for e, _ in rows], [np.mean([f[c] for c in classes]) for _, f in rows],
+            "k--", lw=2, label="mean of mistake classes")
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("F1 (cross-validation, unseen channels)")
+    ax.set_title("Mistake classes along the main line of experiments")
+    ax.legend(fontsize=7, loc="upper left")
+    plt.tight_layout()
+    plt.savefig(ROOT / "results" / "mistake_f1.png", dpi=130)
+    plt.close()
 
 
 def write_table():
@@ -296,22 +343,21 @@ def write_table():
         if m.exists():
             d = json.load(open(m))
             s = d["summary"]
-            rows.append([exp, d["builds_on"], d["change"]] +
-                        [f"{s[k][0]:.3f} ± {s[k][1]:.3f}" for k in
-                         ("acc", "macro_f1", "clip_acc", "exercise_acc", "form_acc_given_exercise")])
+            rows.append([exp, d["builds_on"], d["diagnosis"], d["change"]] +
+                        [f"{s[k][0]:.3f} ± {s[k][1]:.3f}" for k in METRICS])
     with open(ROOT / "results" / "experiments.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["exp", "builds_on", "change", "window_acc", "macro_f1", "clip_acc",
-                    "exercise_acc", "form_acc_given_exercise"])
+        w.writerow(["exp", "builds_on", "diagnosis", "change"] + list(METRICS))
         w.writerows(rows)
     for r in rows:
-        print(" | ".join(r))
+        print(" | ".join([r[0], r[1]] + r[4:]))
     plot_summary()
+    plot_mistake_progress()
 
 
 def plot_summary():
     """Bar chart of the main metrics of every experiment -> results/experiments.png"""
-    exps, vals = [], {k: [] for k in ("macro_f1", "clip_acc", "exercise_acc")}
+    exps, vals = [], {k: [] for k in ("macro_f1", "mistake_f1", "clip_acc", "exercise_acc")}
     for exp in EXPERIMENTS:
         m = RES / exp / "metrics.json"
         if m.exists():
@@ -324,15 +370,16 @@ def plot_summary():
     fig, ax = plt.subplots(figsize=(9, 4.4))
     x = np.arange(len(exps))
     for i, (k, label) in enumerate([("macro_f1", "macro-F1 (10 classes)"),
+                                    ("mistake_f1", "F1 of mistake classes"),
                                     ("clip_acc", "clip accuracy"),
                                     ("exercise_acc", "exercise accuracy")]):
         mu = [v[0] for v in vals[k]]
         sd = [v[1] for v in vals[k]]
-        ax.bar(x + (i - 1) * 0.27, mu, 0.27, yerr=sd, capsize=2, label=label)
+        ax.bar(x + (i - 1.5) * 0.2, mu, 0.2, yerr=sd, capsize=2, label=label)
     ax.set_xticks(x, exps)
     ax.set_ylim(0, 1)
     ax.set_ylabel(f"mean ± std over 5 folds x {SEEDS} seeds")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=3, fontsize=8)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=4, fontsize=8)
     ax.set_title("Channel-grouped cross-validation (validation channels never seen in training)")
     plt.tight_layout()
     plt.savefig(ROOT / "results" / "experiments.png", dpi=130)
@@ -340,7 +387,7 @@ def plot_summary():
 
 
 def train_final(exp, data, names):
-    _, change, cfg = EXPERIMENTS[exp]
+    change, cfg = EXPERIMENTS[exp]["change"], EXPERIMENTS[exp]["cfg"]
     data = with_window(data, cfg["win"])
     X, y = data["X"], data["y"]
     F = features(X, cfg["features"])
@@ -371,7 +418,7 @@ def main():
 
     exps = list(EXPERIMENTS) if args.all else args.exp
     for e in exps:
-        print(f"== {e}: {EXPERIMENTS[e][1]}")
+        print(f"== {e}: {EXPERIMENTS[e]['change']}")
         run(e, data, names)
     if exps:
         write_table()
