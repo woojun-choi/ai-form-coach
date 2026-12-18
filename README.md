@@ -129,7 +129,7 @@ Per-class F1 of the mistake classes along the main line:
 
 ### Test (own recordings)
 
-Five phone recordings, filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **13 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were fixed and committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
+Five phone recordings of the author (one person, not in any training video), filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **13 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were fixed and committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
 
 | Model | Window acc | Video acc | Exercise acc (video) | Mistake videos caught |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ Five phone recordings, filmed separately on Dec 10, 11 and 16 (training uses You
 | lounge split squat, side | `bss_correct` | `bss_wrong` | ✓ |
 | lounge incline push-up | `pushup_correct` | ✓ | ✓ |
 
-What the test shows (only 13 segments, so one segment = 7.7 points; the final model was **not** changed after seeing these results):
+What the test shows (only one person and 13 segments, so one segment = 7.7 points; the final model was **not** changed after seeing these results):
 
 - **No mistake was caught by either model.** Rounding was already weak in cross-validation (F1 0.34; spine shape is not visible in the keypoints), but the knee cave was the best detected mistake there (F1 0.66) and was still missed here. The press clip is also short (4.7 s, 4 windows).
 - **E7 raises false alarms on correct form**, the cost already seen in cross-validation (`bss_correct` F1 0.96 → 0.84): the correct split squat is called `bss_wrong`/`squat_kneecave` in most windows, while the baseline gets it right.
