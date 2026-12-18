@@ -91,7 +91,7 @@ The project's goal is to tell a mistake apart from correct form, so besides macr
 | E1b | E0 | which temporal model? | dilated 1D-CNN (TCN) | 0.760 ± 0.042 | 0.521 ± 0.077 | 0.273 ± 0.163 | 0.739 ± 0.061 | 0.924 ± 0.037 |
 | E2 | E1 | errors are correct-vs-mistake confusions; raw coordinates change with body size and camera direction, a mistake is defined by joint angles | normalised coordinates + 16 angle features | 0.768 ± 0.069 | 0.523 ± 0.091 | 0.298 ± 0.145 | 0.753 ± 0.085 | 0.929 ± 0.033 |
 | E2b | E2 | are the coordinates still needed? | angle features only | 0.747 ± 0.066 | 0.515 ± 0.085 | 0.301 ± 0.099 | 0.750 ± 0.059 | 0.929 ± 0.025 |
-| E3 | E2 | mistake classes have 4-20x fewer windows, so the model rarely predicts a mistake | class-balanced loss | 0.739 ± 0.046 | 0.512 ± 0.058 | 0.306 ± 0.133 | 0.742 ± 0.074 | 0.929 ± 0.034 |
+| E3 | E2 | mistake classes have 2-21x fewer windows, so the model rarely predicts a mistake | class-balanced loss | 0.739 ± 0.046 | 0.512 ± 0.058 | 0.306 ± 0.133 | 0.742 ± 0.074 | 0.929 ± 0.034 |
 | E4 | E3 | each mistake video shows one fixed side (front leg, side facing the camera) | left/right mirror augmentation | 0.765 ± 0.069 | 0.548 ± 0.096 | 0.335 ± 0.139 | 0.764 ± 0.088 | 0.947 ± 0.027 |
 | E5 | E4 | a mistake shows only at one moment of a 2-3 s repetition; many 1 s windows of a mistake clip contain no mistake | 2 s windows | 0.800 ± 0.070 | 0.572 ± 0.111 | 0.341 ± 0.179 | **0.802 ± 0.077** | 0.963 ± 0.027 |
 | E6 | E5 | slow repetitions (split squat, deadlift) take about 3 s | 3 s windows | **0.841 ± 0.059** | **0.610 ± 0.091** | 0.369 ± 0.160 | 0.800 ± 0.085 | 0.979 ± 0.025 |

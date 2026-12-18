@@ -72,7 +72,7 @@ EXPERIMENTS = {
                 change="angle features only",
                 cfg=dict(BASE, **GRU, features="angles", standardize=True)),
     "E3": dict(builds_on="E2",
-               diagnosis="mistake classes have 4-20x fewer windows than correct classes, so "
+               diagnosis="mistake classes have 2-21x fewer windows than correct classes, so "
                          "the model rarely predicts a mistake (low mistake recall)",
                change="class-balanced cross-entropy loss",
                cfg=dict(BASE, **GRU, features="norm+angles", standardize=True,
