@@ -1,0 +1,183 @@
+{
+ "builds_on": "E7",
+ "diagnosis": "remaining errors are still inside an exercise",
+ "change": "two-stage model: exercise classifier, then correct-vs-mistake per exercise",
+ "config": {
+  "model": "gru",
+  "features": "norm+angles",
+  "standardize": true,
+  "mirror": true,
+  "class_weight": true,
+  "epochs": 30,
+  "lr": 0.001,
+  "batch": 64,
+  "weight_decay": 0.0,
+  "two_stage": true,
+  "win": 3,
+  "synth": 0.5
+ },
+ "per_fold": [
+  {
+   "acc": 0.8166969147005445,
+   "macro_f1": 0.5140773989562637,
+   "clip_acc": 0.8,
+   "exercise_acc": 0.985480943738657,
+   "mistake_f1": 0.19253393665158372,
+   "form_acc_given_exercise": 0.8287292817679558
+  },
+  {
+   "acc": 0.7178423236514523,
+   "macro_f1": 0.5180901776301627,
+   "clip_acc": 0.6363636363636364,
+   "exercise_acc": 0.9979253112033195,
+   "mistake_f1": 0.25978903725382596,
+   "form_acc_given_exercise": 0.7193347193347194
+  },
+  {
+   "acc": 0.7982456140350878,
+   "macro_f1": 0.5917873909084829,
+   "clip_acc": 0.8,
+   "exercise_acc": 0.993421052631579,
+   "mistake_f1": 0.42731583516997257,
+   "form_acc_given_exercise": 0.8035320088300221
+  },
+  {
+   "acc": 0.5645833333333333,
+   "macro_f1": 0.5388148757920381,
+   "clip_acc": 0.68,
+   "exercise_acc": 0.9458333333333333,
+   "mistake_f1": 0.45708249401856316,
+   "form_acc_given_exercise": 0.5969162995594713
+  },
+  {
+   "acc": 0.6682577565632458,
+   "macro_f1": 0.6874075829511865,
+   "clip_acc": 0.7666666666666667,
+   "exercise_acc": 0.9928400954653938,
+   "mistake_f1": 0.5513553113553114,
+   "form_acc_given_exercise": 0.6730769230769231
+  },
+  {
+   "acc": 0.8112522686025408,
+   "macro_f1": 0.5335291247802209,
+   "clip_acc": 0.7714285714285715,
+   "exercise_acc": 0.9945553539019963,
+   "mistake_f1": 0.21908349026993093,
+   "form_acc_given_exercise": 0.8156934306569343
+  },
+  {
+   "acc": 0.7095435684647303,
+   "macro_f1": 0.5211260953428011,
+   "clip_acc": 0.696969696969697,
+   "exercise_acc": 0.9937759336099585,
+   "mistake_f1": 0.294287269828307,
+   "form_acc_given_exercise": 0.7139874739039666
+  },
+  {
+   "acc": 0.8179824561403509,
+   "macro_f1": 0.6543459131311277,
+   "clip_acc": 0.7333333333333333,
+   "exercise_acc": 0.993421052631579,
+   "mistake_f1": 0.5206589147286822,
+   "form_acc_given_exercise": 0.8233995584988962
+  },
+  {
+   "acc": 0.725,
+   "macro_f1": 0.6120272458130718,
+   "clip_acc": 0.8,
+   "exercise_acc": 0.975,
+   "mistake_f1": 0.5337425732162574,
+   "form_acc_given_exercise": 0.7435897435897436
+  },
+  {
+   "acc": 0.8138424821002387,
+   "macro_f1": 0.640424741890048,
+   "clip_acc": 0.8,
+   "exercise_acc": 0.9928400954653938,
+   "mistake_f1": 0.4998519316193296,
+   "form_acc_given_exercise": 0.8197115384615384
+  },
+  {
+   "acc": 0.8402903811252269,
+   "macro_f1": 0.5535348782673699,
+   "clip_acc": 0.8285714285714286,
+   "exercise_acc": 0.9891107078039928,
+   "mistake_f1": 0.2921226630186958,
+   "form_acc_given_exercise": 0.8495412844036697
+  },
+  {
+   "acc": 0.7676348547717843,
+   "macro_f1": 0.5282542339883187,
+   "clip_acc": 0.6666666666666666,
+   "exercise_acc": 0.991701244813278,
+   "mistake_f1": 0.23665008291873962,
+   "form_acc_given_exercise": 0.7740585774058577
+  },
+  {
+   "acc": 0.7346491228070176,
+   "macro_f1": 0.5720482134692564,
+   "clip_acc": 0.7333333333333333,
+   "exercise_acc": 0.993421052631579,
+   "mistake_f1": 0.3569144648454993,
+   "form_acc_given_exercise": 0.739514348785872
+  },
+  {
+   "acc": 0.7166666666666667,
+   "macro_f1": 0.6653137944548919,
+   "clip_acc": 0.76,
+   "exercise_acc": 0.95625,
+   "mistake_f1": 0.5224214792299898,
+   "form_acc_given_exercise": 0.7494553376906318
+  },
+  {
+   "acc": 0.7828162291169452,
+   "macro_f1": 0.6707604009055642,
+   "clip_acc": 0.7666666666666667,
+   "exercise_acc": 0.9904534606205251,
+   "mistake_f1": 0.54,
+   "form_acc_given_exercise": 0.7903614457831325
+  }
+ ],
+ "summary": {
+  "acc": [
+   0.752353598138611,
+   0.07042079414304368
+  ],
+  "macro_f1": [
+   0.5867694712187203,
+   0.060909667878007945
+  ],
+  "clip_acc": [
+   0.7493333333333333,
+   0.055019377271463825
+  ],
+  "exercise_acc": [
+   0.985735309190039,
+   0.01464085213532328
+  ],
+  "mistake_f1": [
+   0.39358729894164585,
+   0.12912101728193892
+  ],
+  "form_acc_given_exercise": [
+   0.7627267981166223,
+   0.06585536262315582
+  ]
+ },
+ "val_curve_macro_f1": [
+  0.5867694712187203
+ ],
+ "per_class_f1": {
+  "bss_correct": 0.861,
+  "bss_wrong": 0.113,
+  "deadlift_correct": 0.787,
+  "deadlift_roundback": 0.339,
+  "ohp_archback": 0.413,
+  "ohp_correct": 0.685,
+  "pushup_correct": 0.886,
+  "pushup_hipsag": 0.473,
+  "squat_correct": 0.947,
+  "squat_kneecave": 0.722
+ },
+ "seconds": 1740
+}

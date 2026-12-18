@@ -1,6 +1,6 @@
 {
- "exp": "E12",
- "change": "+ synthetic mistakes made from correct reps of many people (0.5 per correct window)",
+ "exp": "E7",
+ "change": "synthetic mistakes made from the correct reps of all people (0.5 per correct window, training folds only)",
  "config": {
   "model": "gru",
   "features": "norm+angles",
@@ -12,8 +12,7 @@
   "batch": 64,
   "weight_decay": 0.0,
   "two_stage": false,
-  "augment": 0,
-  "win": 2,
+  "win": 3,
   "synth": 0.5
  },
  "classes": [
@@ -29,6 +28,6 @@
   "squat_kneecave"
  ],
  "groups": null,
- "seq_len": 60,
+ "seq_len": 90,
  "n_features": 115
 }

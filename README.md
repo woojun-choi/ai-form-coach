@@ -19,22 +19,22 @@ Classifies **which exercise** a person is doing **and whether the form is correc
 | Training / validation | public YouTube form videos, labeled by time range in [`data/segments.csv`](data/segments.csv) | YouTube channel |
 | Test | own recordings, never used for training or validation (`data/test_videos/<class>/front.mp4`, `side.mp4`) | - |
 
-- 57 videos from 53 channels, 117 labeled segments, 21.5 min. Every source video with its channel and link is listed in [`data/SOURCES.md`](data/SOURCES.md).
-- Mistake demonstrations are rare on YouTube, so the mistake classes are much smaller than the correct classes (see table). Side-by-side "wrong vs right" videos are used by keeping one panel (`crop` column in `segments.csv`).
+- 72 videos from 66 channels, 157 labeled segments, 26.9 min. Every source video with its channel and link is listed in [`data/SOURCES.md`](data/SOURCES.md).
+- Mistake demonstrations are rare on YouTube, so the mistake classes are much smaller than the correct classes (see table); every mistake class has at least 5 source videos. Side-by-side "wrong vs right" videos are used by keeping one panel (`crop` column in `segments.csv`).
 - Videos are **not** in this repository (copyright / privacy). The repository contains the keypoints (`data/raw_keypoints`, `data/test_keypoints`), the labels, the code and the trained models.
 
 | Class | Videos | Segments | Seconds | 1 s windows |
 |---|---|---|---|---|
-| `bss_correct` | 20 | 35 | 507 | 966 |
-| `bss_wrong` | 3 | 3 | 13 | 23 |
-| `deadlift_correct` | 10 | 13 | 183 | 351 |
-| `deadlift_roundback` | 5 | 6 | 61 | 116 |
-| `ohp_archback` | 4 | 6 | 42 | 76 |
-| `ohp_correct` | 7 | 10 | 77 | 141 |
-| `pushup_correct` | 5 | 17 | 208 | 395 |
-| `pushup_hipsag` | 4 | 4 | 23 | 41 |
-| `squat_correct` | 8 | 18 | 147 | 268 |
-| `squat_kneecave` | 4 | 5 | 32 | 57 |
+| `bss_correct` | 26 | 46 | 588 | 1113 |
+| `bss_wrong` | 6 | 6 | 30 | 52 |
+| `deadlift_correct` | 11 | 16 | 227 | 435 |
+| `deadlift_roundback` | 6 | 9 | 78 | 144 |
+| `ohp_archback` | 5 | 9 | 58 | 105 |
+| `ohp_correct` | 9 | 14 | 132 | 244 |
+| `pushup_correct` | 7 | 20 | 237 | 447 |
+| `pushup_hipsag` | 6 | 6 | 34 | 61 |
+| `squat_correct` | 11 | 23 | 180 | 326 |
+| `squat_kneecave` | 7 | 8 | 49 | 88 |
 
 ## Setup
 
@@ -54,8 +54,8 @@ python scripts/p1_create_raw_keypoints.py   # (optional) videos -> MediaPipe key
 python scripts/p1_2_post_processing.py      # gap filling, resampling to 30 fps, smoothing
 python scripts/p2_create_dataset.py         # 1 s windows (30 frames, stride 15), channel-grouped 5 folds
 python scripts/p3_train_mlp.py              # baseline MLP -> checkpoints/best_mlp.pth, results/baseline/
-python scripts/p3_2_experiments.py --all    # experiments E0-E12, 5 folds x 3 seeds -> results/experiments.csv
-python scripts/p3_2_experiments.py --final E12  # train the chosen model on all training data
+python scripts/p3_2_experiments.py --all    # experiments E0-E7 (+ side branches), 5 folds x 3 seeds -> results/experiments.csv
+python scripts/p3_2_experiments.py --final E7   # train the chosen model on all training data
 python scripts/p4_predict.py                # evaluate final model and baseline on the test videos -> results/test/
 ```
 
@@ -71,7 +71,7 @@ The overlay shows the skeleton, the predicted class with its confidence at every
 ## Method
 
 - **Pre-processing**: missing frames interpolated, resampled to 30 fps, Savitzky-Golay smoothing; clips with > 30 % missing frames are dropped.
-- **Samples**: 1 s windows (30 frames, stride 15) for the baseline; the final model uses 2 s windows (60 frames = two back-to-back 1 s windows, stride 15). A clip's prediction is the mean of its window probabilities.
+- **Samples**: 1 s windows (30 frames, stride 15) for the baseline; the final model uses 3 s windows (90 frames = three back-to-back 1 s windows, stride 15). A clip's prediction is the mean of its window probabilities.
 - **Validation**: 5 folds split by YouTube channel, so the validation person / place is never in training; each experiment is repeated with 3 seeds (15 runs). Folds are balanced on each class's share so that the few mistake channels are spread over different folds.
 - **Features**: `raw` (99 coordinates), `norm` (hip-centred, torso-length scaled, rotated to face one direction), `angles` (16 coach measures: knee / hip / elbow / shoulder angles, body line, trunk lean, knee-to-ankle width ratio, ...).
 - **Synthetic mistakes** (training folds only, `features.synthesize_mistake`): a correct window is turned into its exercise's mistake by moving the joints that define it - knees pulled toward the midline in proportion to knee bend (squat, front leg of the split squat), hips lowered (push-up), upper body rotated backward about the hips (overhead press) or curled toward the chest about the mid-trunk (deadlift). Validation and test always use real videos only.
@@ -80,45 +80,52 @@ The overlay shows the skeleton, the predicted class with its confidence at every
 
 ### Cross-validation (unseen channels, mean ± std over 5 folds x 3 seeds)
 
-| Exp | Builds on | Change | Window acc | Macro-F1 | Clip acc | Exercise acc |
-|---|---|---|---|---|---|---|
-| E0 | - | baseline MLP on raw keypoints | 0.790 ± 0.067 | 0.500 ± 0.057 | 0.750 ± 0.076 | 0.929 ± 0.045 |
-| E1 | E0 | body-centred normalised coordinates | 0.730 ± 0.076 | 0.414 ± 0.050 | 0.739 ± 0.065 | 0.909 ± 0.058 |
-| E2 | E1 | + joint-angle / form features | 0.720 ± 0.052 | 0.425 ± 0.045 | 0.718 ± 0.045 | 0.922 ± 0.055 |
-| E3 | E2 | GRU instead of MLP | 0.786 ± 0.079 | 0.478 ± 0.049 | 0.749 ± 0.068 | 0.935 ± 0.046 |
-| E4 | E2 | TCN instead of MLP | 0.730 ± 0.061 | 0.436 ± 0.058 | 0.725 ± 0.035 | 0.915 ± 0.066 |
-| E5 | E3 | + mirror augmentation + class-balanced loss | 0.786 ± 0.068 | 0.513 ± 0.066 | 0.792 ± 0.041 | 0.959 ± 0.022 |
-| E6 | E3 | angle features only | 0.784 ± 0.064 | 0.473 ± 0.045 | 0.775 ± 0.048 | 0.928 ± 0.027 |
-| E7 | E5 | two-stage: exercise, then correct-vs-mistake | 0.777 ± 0.088 | 0.475 ± 0.086 | 0.767 ± 0.068 | 0.957 ± 0.019 |
-| E8 | E7 | + time-warp / joint-jitter augmentation | 0.790 ± 0.088 | 0.488 ± 0.079 | 0.780 ± 0.080 | 0.960 ± 0.015 |
-| E9 | E5 | ablation: raw coordinates instead of norm + angles | 0.745 ± 0.080 | 0.498 ± 0.064 | 0.749 ± 0.074 | 0.910 ± 0.043 |
-| E10 | E5 | 2 s windows (a window holds a whole repetition) | 0.825 ± 0.075 | 0.550 ± 0.058 | 0.796 ± 0.063 | **0.980 ± 0.015** |
-| E11 | E10 | 3 s windows | 0.840 ± 0.073 | 0.523 ± 0.091 | 0.761 ± 0.087 | 0.976 ± 0.029 |
-| **E12** | E10 | + synthetic mistakes from correct reps of many people | 0.788 ± 0.052 | **0.581 ± 0.059** | **0.825 ± 0.084** | 0.976 ± 0.028 |
+The main line (E0 → E7) changes **one thing at a time**, each time because of a problem seen in the previous result. Experiments ending in `b` are side branches that test an alternative or check a choice; the main line continues from the better option.
+
+The project's goal is to tell a mistake apart from correct form, so besides macro-F1 (10 classes) the table reports **mistake F1** (macro-F1 over the 5 mistake classes, per fold). Window accuracy is dominated by the large correct classes.
+
+| Exp | Builds on | Problem seen (diagnosis) | Change | Window acc | Macro-F1 | Mistake F1 | Clip acc | Exercise acc |
+|---|---|---|---|---|---|---|---|---|
+| E0 | - | starting point | baseline MLP on raw keypoints, 1 s windows | 0.738 ± 0.049 | 0.516 ± 0.066 | 0.291 ± 0.123 | 0.711 ± 0.066 | 0.909 ± 0.033 |
+| E1 | E0 | the MLP flattens the 30 frames and cannot use the order of the movement | bidirectional GRU | 0.753 ± 0.035 | 0.521 ± 0.062 | 0.280 ± 0.141 | 0.732 ± 0.050 | 0.925 ± 0.015 |
+| E1b | E0 | which temporal model? | dilated 1D-CNN (TCN) | 0.760 ± 0.042 | 0.521 ± 0.077 | 0.273 ± 0.163 | 0.739 ± 0.061 | 0.924 ± 0.037 |
+| E2 | E1 | errors are correct-vs-mistake confusions; raw coordinates change with body size and camera direction, a mistake is defined by joint angles | normalised coordinates + 16 angle features | 0.768 ± 0.069 | 0.523 ± 0.091 | 0.298 ± 0.145 | 0.753 ± 0.085 | 0.929 ± 0.033 |
+| E2b | E2 | are the coordinates still needed? | angle features only | 0.747 ± 0.066 | 0.515 ± 0.085 | 0.301 ± 0.099 | 0.750 ± 0.059 | 0.929 ± 0.025 |
+| E3 | E2 | mistake classes have 4-20x fewer windows, so the model rarely predicts a mistake | class-balanced loss | 0.739 ± 0.046 | 0.512 ± 0.058 | 0.306 ± 0.133 | 0.742 ± 0.074 | 0.929 ± 0.034 |
+| E4 | E3 | each mistake video shows one fixed side (front leg, side facing the camera) | left/right mirror augmentation | 0.765 ± 0.069 | 0.548 ± 0.096 | 0.335 ± 0.139 | 0.764 ± 0.088 | 0.947 ± 0.027 |
+| E5 | E4 | a mistake shows only at one moment of a 2-3 s repetition; many 1 s windows of a mistake clip contain no mistake | 2 s windows | 0.800 ± 0.070 | 0.572 ± 0.111 | 0.341 ± 0.179 | **0.802 ± 0.077** | 0.963 ± 0.027 |
+| E6 | E5 | slow repetitions (split squat, deadlift) take about 3 s | 3 s windows | **0.841 ± 0.059** | **0.610 ± 0.091** | 0.369 ± 0.160 | 0.800 ± 0.085 | 0.979 ± 0.025 |
+| **E7** | E6 | mistakes come from only 5-7 videos, correct form from 60+ people | synthetic mistakes from correct reps (training folds only) | 0.742 ± 0.075 | **0.610 ± 0.071** | **0.408 ± 0.108** | 0.784 ± 0.061 | 0.972 ± 0.023 |
+| E7b | E7 | remaining errors are inside an exercise | two-stage: exercise, then correct-vs-mistake | 0.752 ± 0.070 | 0.587 ± 0.061 | 0.394 ± 0.129 | 0.749 ± 0.055 | **0.986 ± 0.015** |
 
 ![experiments](results/experiments.png)
 
-Per-experiment confusion matrices: `results/experiments/<exp>/confusion_matrix.png`.
+Per-class F1 of the mistake classes along the main line:
+
+![mistake F1](results/mistake_f1.png)
+
+| | E0 | E2 | E4 | E5 | E6 | E7 |
+|---|---|---|---|---|---|---|
+| `squat_kneecave` | 0.58 | 0.47 | 0.64 | 0.53 | 0.56 | **0.66** |
+| `pushup_hipsag` | 0.43 | 0.48 | 0.43 | **0.51** | 0.50 | **0.51** |
+| `ohp_archback` | 0.33 | 0.38 | 0.33 | 0.41 | 0.41 | **0.50** |
+| `deadlift_roundback` | 0.37 | 0.41 | 0.39 | 0.40 | **0.44** | 0.34 |
+| `bss_wrong` | 0.00 | 0.02 | 0.08 | **0.13** | 0.09 | 0.11 |
+
+(F1 over all 15 runs pooled. Per-experiment confusion matrices: `results/experiments/<exp>/confusion_matrix.png`.)
 
 **Findings**
 
-- The exercise itself is recognised reliably (93-98 %); almost all errors are correct-vs-mistake confusions *inside* an exercise (red blocks in the confusion matrices). Macro-F1 and the mistake classes are what separate the models; window accuracy is dominated by the large correct classes.
-- E5 (GRU + mirror augmentation + class-balanced loss) was the best 1 s model. The ablation E9 confirms that its normalised coordinates + angle features beat raw coordinates in the same setting (macro-F1 0.513 vs 0.498, exercise accuracy 0.959 vs 0.910).
-- **Window length (E10)**: a mistake is visible only at one moment of a repetition (bottom of the squat / push-up), but one repetition takes 2-3 s, so many 1 s windows of a mistake clip contain no mistake. 2 s windows raise macro-F1 to 0.550; 3 s windows (E11) drop the shortest mistake clips and get worse.
-- **Synthetic mistakes (E12)**: the mistake classes come from only 3-5 videos each. Generating mistakes from the correct reps of 50+ people raises macro-F1 to 0.581 and clip accuracy to 0.825; `squat_kneecave` F1 0.57 -> 0.86, `pushup_hipsag` 0.19 -> 0.42. The cost is more false alarms on `bss_correct` (F1 0.98 -> 0.90).
-- Still weak: `bss_wrong` (3 real videos, F1 0.09), `deadlift_roundback` (0.42; MediaPipe has no spine points, so rounding is only seen through shoulder / head positions) and `ohp_archback` (0.46).
+- **The exercise is easy, the mistake is hard.** Exercise accuracy is 91-99 % in every experiment; almost all errors are correct-vs-mistake confusions *inside* an exercise (blocks on the diagonal of the confusion matrices).
+- **Model (E1, E1b)**: GRU and TCN are both only slightly better than the MLP on 1 s windows (macro-F1 0.521 vs 0.516). With 30 frames there is little order to exploit; the GRU was kept because it is smaller and more stable across folds (std 0.062 vs 0.077).
+- **Features (E2, E2b)**: normalised coordinates + angles help a little (0.523); angles alone are about as good for the mistakes (0.301) but worse for the exercise and the correct classes, so both are kept.
+- **Imbalance (E3, E4)**: the class-balanced loss alone did not help; together with mirror augmentation (more varied mistake examples) the mistake F1 rose to 0.335 and exercise accuracy to 0.947.
+- **Window length (E5, E6)** was the largest single gain: macro-F1 0.548 → 0.572 → 0.610. A window must contain the moment at which the mistake is visible.
+- **Synthetic mistakes (E7)**: the mistake F1 rises from 0.369 to 0.408 (`ohp_archback` 0.41 → 0.50, `squat_kneecave` 0.56 → 0.66) at the same macro-F1 and with a smaller spread over folds (± 0.071 vs ± 0.091). The cost: more correct reps are flagged as mistakes (window accuracy 0.841 → 0.742, `bss_correct` F1 0.96 → 0.84), and `deadlift_roundback` gets worse (0.44 → 0.34): the synthetic rounding (curling the upper body) does not look like real rounding.
+- **Two-stage (E7b)** recognises the exercise best (0.986) but does not separate the mistakes better.
+- **Still weak**: `bss_wrong` (30 s from 6 videos; F1 ≈ 0.1) and `deadlift_roundback` (MediaPipe has no spine points, so rounding is only visible through shoulder / head positions).
 
-Mistake-class F1 (cross-validation):
-
-| | E0 | E5 | E10 | E12 |
-|---|---|---|---|---|
-| `squat_kneecave` | 0.31 | 0.61 | 0.57 | **0.86** |
-| `pushup_hipsag` | 0.12 | 0.19 | 0.19 | **0.42** |
-| `ohp_archback` | 0.42 | 0.41 | 0.45 | **0.46** |
-| `deadlift_roundback` | 0.41 | **0.42** | 0.38 | **0.42** |
-| `bss_wrong` | 0.00 | 0.00 | 0.00 | **0.09** |
-
-**Final model: E12** - bidirectional GRU (hidden 64, mean + max pooling over time), input (60 frames, 115 features = 99 normalised coordinates + 16 angles), Adam lr 1e-3, batch 64, 30 epochs, class-balanced cross-entropy, mirror augmentation, synthetic mistakes.
+**Final model: E7** - chosen because the goal is to catch mistakes: the highest mistake F1 at the best macro-F1. Bidirectional GRU (hidden 64, mean + max pooling over time), input (90 frames, 115 features = 99 normalised coordinates + 16 angles), Adam lr 1e-3, batch 64, 30 epochs, class-balanced cross-entropy, mirror augmentation, synthetic mistakes (0.5 per correct window). If false alarms matter more than missed mistakes, E6 is the alternative.
 
 ### Test (own recordings)
 
