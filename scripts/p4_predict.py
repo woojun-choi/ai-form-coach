@@ -91,8 +91,10 @@ def evaluate():
         y_m, clip_m = y[idx], clip[idx]
         p = prob.argmax(1)
         cy, cp = clip_level(prob, y_m, clip_m)
+        ex = np.array([n.split("_")[0] for n in names])
         summary[tag] = {"window_acc": float((p == y_m).mean()),
                         "video_acc": float((cy == cp).mean()),
+                        "video_exercise_acc": float((ex[cy] == ex[cp]).mean()),
                         "n_videos": int(len(cy)), "n_windows": int(len(y_m))}
         slug = "final" if tag.startswith("final") else "baseline"
         plot_cm(y_m, p, names, f"Test (own recordings) - {tag}\nwindow acc {summary[tag]['window_acc']:.3f}, "
@@ -105,7 +107,8 @@ def evaluate():
     json.dump({"summary": summary, "per_video": per_video}, open(OUT / "test_metrics.json", "w"),
               indent=1)
     for k, v in summary.items():
-        print(f"{k:>20}: window acc {v['window_acc']:.3f} | video acc {v['video_acc']:.3f}")
+        print(f"{k:>20}: window acc {v['window_acc']:.3f} | video acc {v['video_acc']:.3f}"
+              f" | exercise acc {v['video_exercise_acc']:.3f}")
     wrong = [d for d in per_video if d["model"].startswith("final") and d["true"] != d["pred"]]
     print(f"Wrong videos (final): {len(wrong)}")
     for d in wrong:

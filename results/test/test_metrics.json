@@ -1,0 +1,202 @@
+{
+ "summary": {
+  "final (E7)": {
+   "window_acc": 0.6117021276595744,
+   "video_acc": 0.6153846153846154,
+   "video_exercise_acc": 0.7692307692307693,
+   "n_videos": 13,
+   "n_windows": 188
+  },
+  "baseline MLP": {
+   "window_acc": 0.6833333333333333,
+   "video_acc": 0.6923076923076923,
+   "video_exercise_acc": 0.9230769230769231,
+   "n_videos": 13,
+   "n_windows": 240
+  }
+ },
+ "per_video": [
+  {
+   "model": "final (E7)",
+   "video": "bss_correct/IMG_6323_0.5-15",
+   "true": "bss_correct",
+   "pred": "bss_wrong",
+   "confidence": 0.3594951629638672
+  },
+  {
+   "model": "final (E7)",
+   "video": "deadlift_correct/IMG_8053_61-73.5",
+   "true": "deadlift_correct",
+   "pred": "deadlift_correct",
+   "confidence": 0.9630042910575867
+  },
+  {
+   "model": "final (E7)",
+   "video": "deadlift_correct/IMG_8053_89-102",
+   "true": "deadlift_correct",
+   "pred": "deadlift_correct",
+   "confidence": 0.8836024403572083
+  },
+  {
+   "model": "final (E7)",
+   "video": "deadlift_roundback/IMG_8053_76.5-89",
+   "true": "deadlift_roundback",
+   "pred": "squat_correct",
+   "confidence": 0.5217384696006775
+  },
+  {
+   "model": "final (E7)",
+   "video": "ohp_archback/IMG_8425_10.8-15.5",
+   "true": "ohp_archback",
+   "pred": "ohp_correct",
+   "confidence": 0.9906244874000549
+  },
+  {
+   "model": "final (E7)",
+   "video": "ohp_correct/IMG_8053_29-38",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.9993680119514465
+  },
+  {
+   "model": "final (E7)",
+   "video": "ohp_correct/IMG_8053_38-44",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.6627419590950012
+  },
+  {
+   "model": "final (E7)",
+   "video": "ohp_correct/IMG_8053_44-50",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.9515711665153503
+  },
+  {
+   "model": "final (E7)",
+   "video": "ohp_correct/IMG_8425_0-10.8",
+   "true": "ohp_correct",
+   "pred": "squat_kneecave",
+   "confidence": 0.8449645042419434
+  },
+  {
+   "model": "final (E7)",
+   "video": "pushup_correct/IMG_8054_0-12.5",
+   "true": "pushup_correct",
+   "pred": "pushup_correct",
+   "confidence": 0.9749730825424194
+  },
+  {
+   "model": "final (E7)",
+   "video": "squat_correct/IMG_8053_14.5-28.5",
+   "true": "squat_correct",
+   "pred": "squat_correct",
+   "confidence": 0.6761652231216431
+  },
+  {
+   "model": "final (E7)",
+   "video": "squat_correct/IMG_8053_9-13",
+   "true": "squat_correct",
+   "pred": "squat_correct",
+   "confidence": 0.9823510050773621
+  },
+  {
+   "model": "final (E7)",
+   "video": "squat_kneecave/IMG_8426_2-10.3",
+   "true": "squat_kneecave",
+   "pred": "deadlift_roundback",
+   "confidence": 0.44324788451194763
+  },
+  {
+   "model": "baseline MLP",
+   "video": "bss_correct/IMG_6323_0.5-15",
+   "true": "bss_correct",
+   "pred": "bss_correct",
+   "confidence": 0.6753274202346802
+  },
+  {
+   "model": "baseline MLP",
+   "video": "deadlift_correct/IMG_8053_61-73.5",
+   "true": "deadlift_correct",
+   "pred": "deadlift_correct",
+   "confidence": 0.5025114417076111
+  },
+  {
+   "model": "baseline MLP",
+   "video": "deadlift_correct/IMG_8053_89-102",
+   "true": "deadlift_correct",
+   "pred": "deadlift_correct",
+   "confidence": 0.702370285987854
+  },
+  {
+   "model": "baseline MLP",
+   "video": "deadlift_roundback/IMG_8053_76.5-89",
+   "true": "deadlift_roundback",
+   "pred": "deadlift_correct",
+   "confidence": 0.7541286945343018
+  },
+  {
+   "model": "baseline MLP",
+   "video": "ohp_archback/IMG_8425_10.8-15.5",
+   "true": "ohp_archback",
+   "pred": "ohp_correct",
+   "confidence": 0.4775257706642151
+  },
+  {
+   "model": "baseline MLP",
+   "video": "ohp_correct/IMG_8053_29-38",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.658665657043457
+  },
+  {
+   "model": "baseline MLP",
+   "video": "ohp_correct/IMG_8053_38-44",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.36763235926628113
+  },
+  {
+   "model": "baseline MLP",
+   "video": "ohp_correct/IMG_8053_44-50",
+   "true": "ohp_correct",
+   "pred": "ohp_archback",
+   "confidence": 0.4552604556083679
+  },
+  {
+   "model": "baseline MLP",
+   "video": "ohp_correct/IMG_8425_0-10.8",
+   "true": "ohp_correct",
+   "pred": "ohp_correct",
+   "confidence": 0.4624030590057373
+  },
+  {
+   "model": "baseline MLP",
+   "video": "pushup_correct/IMG_8054_0-12.5",
+   "true": "pushup_correct",
+   "pred": "pushup_correct",
+   "confidence": 0.9193238615989685
+  },
+  {
+   "model": "baseline MLP",
+   "video": "squat_correct/IMG_8053_14.5-28.5",
+   "true": "squat_correct",
+   "pred": "squat_correct",
+   "confidence": 0.39895376563072205
+  },
+  {
+   "model": "baseline MLP",
+   "video": "squat_correct/IMG_8053_9-13",
+   "true": "squat_correct",
+   "pred": "squat_correct",
+   "confidence": 0.36012202501296997
+  },
+  {
+   "model": "baseline MLP",
+   "video": "squat_kneecave/IMG_8426_2-10.3",
+   "true": "squat_kneecave",
+   "pred": "bss_correct",
+   "confidence": 0.3585849404335022
+  }
+ ]
+}
