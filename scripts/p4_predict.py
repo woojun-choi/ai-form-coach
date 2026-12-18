@@ -27,14 +27,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from features import join_windows, lengthen, make_features  # noqa: E402
 from models import ActionMLP, build_model  # noqa: E402
 from p1_2_post_processing import TARGET_FPS, process  # noqa: E402
-from p1_create_raw_keypoints import extract_3d_keypoints  # noqa: E402
+from p1_create_raw_keypoints import (extract_3d_keypoints, find_test_video,  # noqa: E402
+                                     test_segments)
 from p2_create_dataset import SEQ_LENGTH, STRIDE, create_sequences  # noqa: E402
 from p3_2_experiments import clip_level, plot_cm  # noqa: E402
 
 DATA = ROOT / "data" / "dataset"
 CKPT = ROOT / "checkpoints"
 OUT = ROOT / "results" / "test"
-TEST_VIDEO_DIR = ROOT / "data" / "test_videos"
 DEMO_DIR = ROOT / "results" / "demo"
 
 
@@ -130,11 +130,10 @@ def frame_probs(seq_len_frames, window_probs, starts, length):
     return acc / cnt[:, None]
 
 
-def render(video, out_path, predict, names, true_label=None):
+def render(video, out_path, predict, names, true_label=None, start=None, end=None):
     import mediapipe as mp
-    # keypoints cache; the class folder is part of the name (front.mp4 exists in every class)
-    tmp = DEMO_DIR / "_kp" / f"{video.parent.name}__{video.stem}.npz"
-    extract_3d_keypoints(video, tmp)
+    tmp = DEMO_DIR / "_kp" / f"{out_path.stem}.npz"  # keypoints cache
+    extract_3d_keypoints(video, tmp, start, end)
     seq, _ = process(tmp)
     windows = create_sequences(seq)
     prob, starts = predict(windows)
@@ -142,6 +141,8 @@ def render(video, out_path, predict, names, true_label=None):
 
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    if start is not None:
+        cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000)
     w, h = int(cap.get(3)), int(cap.get(4))
     scale = 720 / max(w, h)
     W, H = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
@@ -151,7 +152,7 @@ def render(video, out_path, predict, names, true_label=None):
     i = 0
     while True:
         ok, frame = cap.read()
-        if not ok:
+        if not ok or (end is not None and cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 > end):
             break
         frame = cv2.resize(frame, (W, H))
         res = pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
@@ -203,10 +204,11 @@ def main():
     if args.render:
         predict, names, _ = load_final()
         DEMO_DIR.mkdir(parents=True, exist_ok=True)
-        for video in sorted(TEST_VIDEO_DIR.glob("*/*")):
-            if video.suffix.lower() in {".mp4", ".mov", ".m4v"}:
-                render(video, DEMO_DIR / f"{video.parent.name}__{video.stem}.mp4",
-                       predict, names, true_label=video.parent.name)
+        for row in test_segments():
+            start, end = float(row["start_s"]), float(row["end_s"])
+            out = DEMO_DIR / f"{row['class']}__{row['video']}_{start:g}-{end:g}.mp4"
+            render(find_test_video(row["video"]), out, predict, names,
+                   true_label=row["class"], start=start, end=end)
 
 
 if __name__ == "__main__":

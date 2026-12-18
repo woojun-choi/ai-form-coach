@@ -17,7 +17,7 @@ Classifies **which exercise** a person is doing **and whether the form is correc
 | | Source | Unit of independence |
 |---|---|---|
 | Training / validation | public YouTube form videos, labeled by time range in [`data/segments.csv`](data/segments.csv) | YouTube channel |
-| Test | own recordings, never used for training or validation (`data/test_videos/<class>/front.mp4`, `side.mp4`) | - |
+| Test | own recordings, never used for training or validation; labeled by time range in [`data/test_segments.csv`](data/test_segments.csv) before the model was run on them | - |
 
 - 72 videos from 66 channels, 157 labeled segments, 26.9 min. Every source video with its channel and link is listed in [`data/SOURCES.md`](data/SOURCES.md).
 - Mistake demonstrations are rare on YouTube, so the mistake classes are much smaller than the correct classes (see table); every mistake class has at least 5 source videos. Side-by-side "wrong vs right" videos are used by keeping one panel (`crop` column in `segments.csv`).

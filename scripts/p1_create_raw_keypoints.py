@@ -4,8 +4,9 @@ Training : every row of data/segments.csv (one labeled time range of a
            YouTube video) -> data/raw_keypoints/<class>/<video>_<start>-<end>[c<x0>-<x1>].npz
            Optional `crop` column "x0-x1" (fractions of the width) keeps one
            panel of a side-by-side "wrong vs right" video.
-Test     : every video in data/test_videos/<class>/*.mp4 (own recordings)
-           -> data/test_keypoints/<class>/<name>.npz
+Test     : every row of data/test_segments.csv (one labeled time range of an
+           own recording in data/test_videos/)
+           -> data/test_keypoints/<class>/<video>_<start>-<end>.npz
 
 Each .npz stores `data` with columns [frame, landmark, x, y, z, visibility]
 (y flipped so that up is positive) and the source frame rate `fps`.
@@ -25,6 +26,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 SEGMENTS_CSV = ROOT / "data" / "segments.csv"
+TEST_SEGMENTS_CSV = ROOT / "data" / "test_segments.csv"
 RAW_VIDEO_DIR = ROOT / "data" / "raw_videos"
 RAW_KEYPOINT_DIR = ROOT / "data" / "raw_keypoints"
 TEST_VIDEO_DIR = ROOT / "data" / "test_videos"
@@ -116,11 +118,28 @@ def train_jobs():
             )
 
 
-def test_jobs():
-    for video in sorted(TEST_VIDEO_DIR.glob("*/*")):
+def find_test_video(name):
+    for video in sorted(TEST_VIDEO_DIR.glob(f"{name}.*")):
         if video.suffix.lower() in {".mp4", ".mov", ".m4v"}:
-            out = TEST_KEYPOINT_DIR / video.parent.name / f"{video.stem}.npz"
-            yield video, out, None, None, None
+            return video
+    return TEST_VIDEO_DIR / f"{name}.mp4"
+
+
+def test_segments():
+    with open(TEST_SEGMENTS_CSV, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_jobs():
+    for row in test_segments():
+        start, end = float(row["start_s"]), float(row["end_s"])
+        yield (
+            find_test_video(row["video"]),
+            TEST_KEYPOINT_DIR / row["class"] / f"{row['video']}_{start:g}-{end:g}.npz",
+            start,
+            end,
+            None,
+        )
 
 
 def _run(job):
