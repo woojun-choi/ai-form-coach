@@ -17,7 +17,7 @@ Classifies **which exercise** a person is doing **and whether the form is correc
 | | Source | Unit of independence |
 |---|---|---|
 | Training / validation | public YouTube form videos, labeled by time range in [`data/segments.csv`](data/segments.csv) | YouTube channel |
-| Test | own recordings, never used for training or validation; labeled by time range in [`data/test_segments.csv`](data/test_segments.csv) before the model was run on them (one segment was removed afterwards, see [Test](#test-own-recordings)) | - |
+| Test | own recordings, never used for training or validation; labeled by time range in [`data/test_segments.csv`](data/test_segments.csv) before the model was run on them (one label was corrected afterwards, see [Test](#test)). Two classes that could not be recorded are covered by two public videos from channels that are not in the training data, scored separately | person / place; YouTube channel |
 
 - 72 videos from 66 channels, 157 labeled segments, 26.9 min. Every source video with its channel and link is listed in [`data/SOURCES.md`](data/SOURCES.md).
 - Mistake demonstrations are rare on YouTube, so the mistake classes are much smaller than the correct classes (see table); every mistake class has at least 5 source videos. Side-by-side "wrong vs right" videos are used by keeping one panel (`crop` column in `segments.csv`).
@@ -66,7 +66,7 @@ python scripts/p4_predict.py --render                  # overlay video for every
 python scripts/p4_predict.py --video path/to/clip.mp4  # predict any new video
 ```
 
-The overlay shows the skeleton, the predicted class with its confidence at every moment, the top-6 class probabilities and (for test videos) the true class.
+The overlay shows the skeleton, the predicted class with its confidence at every moment, the top-6 class probabilities and (for test videos) the true class. Colors on test videos: green = right class, yellow = a mistake is seen but of the wrong kind, red = wrong.
 
 ## Method
 
@@ -127,16 +127,27 @@ Per-class F1 of the mistake classes along the main line:
 
 **Final model: E7** - chosen because the goal is to catch mistakes: the highest mistake F1 at the best macro-F1. Bidirectional GRU (hidden 64, mean + max pooling over time), input (90 frames, 115 features = 99 normalised coordinates + 16 angles), Adam lr 1e-3, batch 64, 30 epochs, class-balanced cross-entropy, mirror augmentation, synthetic mistakes (0.5 per correct window). If false alarms matter more than missed mistakes, E6 is the alternative.
 
-### Test (own recordings)
+### Test
 
-Five phone recordings of the author (one person, not in any training video), filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **12 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
+Five phone recordings of the author (one person, not in any training video), filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **12 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were committed before either model was run on them. Left out: a side-view squat (knee cave cannot be seen from the side).
 
-**One segment was removed after the results were known.** A front-view press at home was first labeled `ohp_correct`. On review, the author who performed it judged the form wrong: the body tilts sideways and the arms go up one at a time. It is not an over-arched back either, so none of the 10 classes is its true label. The baseline had called it `ohp_correct` and E7 `squat_kneecave`, so removing it favours E7. With the segment and its first label the scores were 9 / 13 (baseline) and 8 / 13 (E7), window accuracy 0.683 and 0.612.
+**Two classes could not be recorded** (`bss_wrong`, `pushup_hipsag`), so one public mistake demonstration was added for each (`source` = `youtube`). Both come from channels that are not among the 66 training channels, so neither the person nor the place was seen in training. They were labeled and committed before either model was run on them, and they are **not** mixed into the scores of the own recordings. In the push-up video a coach kneels next to the exercising person; the tracked skeleton was checked to be the exercising person in every frame.
 
-| Model | Window acc | Video acc | Exercise acc (video) | Mistake videos caught |
+**One label was corrected after the results were known.** A front-view press at home was first labeled `ohp_correct`. On review, the author who performed it judged the form wrong: the body tilts sideways and the arms go up one at a time. It is not an over-arched back either, so none of the 10 classes is its true label (`ohp_other`). It is left out of the 10-class scores and used only in the correct-vs-mistake check. With its first label the scores were 9 / 13 (baseline) and 8 / 13 (E7), window accuracy 0.683 and 0.612.
+
+10-class scores, own recordings only:
+
+| Model | Window acc | Video acc | Exercise acc (video) | Mistake class right |
 |---|---|---|---|---|
 | Baseline MLP | 0.664 | 8 / 12 (0.667) | **11 / 12** | 0 / 3 |
 | Final E7 | 0.663 | 8 / 12 (0.667) | 10 / 12 | 0 / 3 |
+
+Correct vs mistake only (is the form right, whatever the exercise and the kind of mistake), all 15 segments:
+
+| Model | Mistakes flagged, own | Mistakes flagged, YouTube | Mistakes flagged, all | Correct form passed |
+|---|---|---|---|---|
+| Baseline MLP | 0 / 4 | 0 / 2 | 0 / 6 | 8 / 9 |
+| Final E7 | **2 / 4** | **1 / 2** | **3 / 6** | 8 / 9 |
 
 | Segment | True | E7 | Baseline |
 |---|---|---|---|
@@ -149,12 +160,16 @@ Five phone recordings of the author (one person, not in any training video), fil
 | home squat, front | `squat_kneecave` | `deadlift_roundback` | `bss_correct` |
 | lounge split squat, side | `bss_correct` | `bss_wrong` | ✓ |
 | lounge incline push-up | `pushup_correct` | ✓ | ✓ |
+| YouTube push-up, side | `pushup_hipsag` | ✓ | `pushup_correct` |
+| YouTube split squat, front | `bss_wrong` | `bss_correct` | `bss_correct` |
+| home press, front | `ohp_other` (outside the 10 classes) | `squat_kneecave` | `ohp_correct` |
 
-What the test shows (only one person and 12 segments, so one segment = 8.3 points; the final model was **not** changed after seeing these results):
+What the test shows (one person and 12 segments for the 10-class scores, so one segment = 8.3 points; the final model was **not** changed after seeing these results):
 
-- **No mistake was caught by either model.** Rounding was already weak in cross-validation (F1 0.34; spine shape is not visible in the keypoints), but the knee cave was the best detected mistake there (F1 0.66) and was still missed here. The press clip is also short (4.7 s, 4 windows).
+- **E7 flags half of the mistakes, the baseline none** - but only one of them for the right reason: the sagging push-up (all 14 windows, confidence 1.00). The other two (home squat, tilted press) are called a mistake of a different exercise; the tilted press as `squat_kneecave` is closer to luck than to understanding. The correct-vs-mistake check was added after the first results, and with 6 mistakes it is an indication, not proof.
+- **The missed mistakes are the classes that were already weak in cross-validation**: rounded back (F1 0.34; spine shape is not visible in the keypoints), split squat knee (F1 below 0.15; the knee moves in only slightly in this video), over-arched press (37 % missed; the clip is also short, 4.7 s, 4 windows).
 - **E7 raises false alarms on correct form**, the cost already seen in cross-validation (`bss_correct` F1 0.96 → 0.84): the correct split squat is called `bss_wrong`/`squat_kneecave` in most windows, while the baseline gets it right.
 - **Movements that differ from the training videos are confused across exercises.** The deadlift with a bag goes down to the floor with the hips as low as in a squat → `squat_correct`; the knee-cave squat with the hands pushing the knees and the trunk folded forward → `deadlift_roundback`.
-- The cross-validation ranking (E7 > baseline, clip accuracy 0.784 vs 0.711) did **not** carry over to this small, very different test set. A likely reason: E7 learned the YouTube way of moving more closely (3 s windows, synthetic knee cave), so it gains nothing on movements unlike the training videos.
+- The cross-validation ranking (E7 > baseline, clip accuracy 0.784 vs 0.711) did **not** carry over to the 10-class scores of this small, very different test set. A likely reason: E7 learned the YouTube way of moving more closely (3 s windows, synthetic knee cave), so it gains nothing on movements unlike the training videos.
 
 Files: `results/test/test_metrics.json` (per-video predictions), `results/test/confusion_matrix_{final,baseline}.png`.

@@ -93,8 +93,13 @@ def build_train(labels, channels):
 
 
 def build_test(labels):
+    """Test windows. A class folder that is not one of the trained classes (e.g.
+    ohp_other: a press mistake outside the 10 classes) gets label -1: it only
+    counts in the correct-vs-mistake check of p4_predict.py."""
     X, y, clip, clip_names = [], [], [], []
-    for cls, label in labels.items():
+    others = sorted(p.name for p in (PROC_DIR / "test").iterdir()
+                    if p.is_dir() and p.name not in labels)
+    for cls, label in [*labels.items(), *((c, -1) for c in others)]:
         for path in sorted((PROC_DIR / "test" / cls).glob("*.npy")):
             windows = create_sequences(np.load(path))
             if not windows:

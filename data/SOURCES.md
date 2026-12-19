@@ -79,3 +79,12 @@ Only MediaPipe keypoints derived from them are stored in this repository; the vi
 | [TLIABDtfKvY](https://www.youtube.com/watch?v=TLIABDtfKvY) | 라이노스트렝스 | squat_correct | 1 | 7.7 |
 | [TuudKLQlIvQ](https://www.youtube.com/watch?v=TuudKLQlIvQ) | 라이노스트렝스 | ohp_correct | 1 | 3.2 |
 | [mWG0RoAykvA](https://www.youtube.com/watch?v=mWG0RoAykvA) | 예능한사바리 | bss_correct | 1 | 8.1 |
+
+## Test-only videos
+
+Two public videos cover the classes that could not be recorded. Their channels are not in the table above; they are never used for training or validation (ranges: `test_segments.csv`, `source` = `youtube`).
+
+| Video | Channel | Class | Seconds |
+|---|---|---|---|
+| [CDC9GNlLEPQ](https://www.youtube.com/watch?v=CDC9GNlLEPQ) | MOVE with Dr. Mike | bss_wrong | 4.6 |
+| [KLNPjKJ7zlY](https://www.youtube.com/watch?v=KLNPjKJ7zlY) | Ian molphy Coaching | pushup_hipsag | 9.9 |
