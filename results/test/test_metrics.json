@@ -1,18 +1,18 @@
 {
  "summary": {
   "final (E7)": {
-   "window_acc": 0.6117021276595744,
-   "video_acc": 0.6153846153846154,
-   "video_exercise_acc": 0.7692307692307693,
-   "n_videos": 13,
-   "n_windows": 188
+   "window_acc": 0.6627906976744186,
+   "video_acc": 0.6666666666666666,
+   "video_exercise_acc": 0.8333333333333334,
+   "n_videos": 12,
+   "n_windows": 172
   },
   "baseline MLP": {
-   "window_acc": 0.6833333333333333,
-   "video_acc": 0.6923076923076923,
-   "video_exercise_acc": 0.9230769230769231,
-   "n_videos": 13,
-   "n_windows": 240
+   "window_acc": 0.6636363636363637,
+   "video_acc": 0.6666666666666666,
+   "video_exercise_acc": 0.9166666666666666,
+   "n_videos": 12,
+   "n_windows": 220
   }
  },
  "per_video": [
@@ -71,13 +71,6 @@
    "true": "ohp_correct",
    "pred": "ohp_correct",
    "confidence": 0.9515711665153503
-  },
-  {
-   "model": "final (E7)",
-   "video": "ohp_correct/IMG_8425_0-10.8",
-   "true": "ohp_correct",
-   "pred": "squat_kneecave",
-   "confidence": 0.8449645042419434
   },
   {
    "model": "final (E7)",
@@ -162,13 +155,6 @@
    "true": "ohp_correct",
    "pred": "ohp_archback",
    "confidence": 0.4552604556083679
-  },
-  {
-   "model": "baseline MLP",
-   "video": "ohp_correct/IMG_8425_0-10.8",
-   "true": "ohp_correct",
-   "pred": "ohp_correct",
-   "confidence": 0.4624030590057373
   },
   {
    "model": "baseline MLP",

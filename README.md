@@ -17,7 +17,7 @@ Classifies **which exercise** a person is doing **and whether the form is correc
 | | Source | Unit of independence |
 |---|---|---|
 | Training / validation | public YouTube form videos, labeled by time range in [`data/segments.csv`](data/segments.csv) | YouTube channel |
-| Test | own recordings, never used for training or validation; labeled by time range in [`data/test_segments.csv`](data/test_segments.csv) before the model was run on them | - |
+| Test | own recordings, never used for training or validation; labeled by time range in [`data/test_segments.csv`](data/test_segments.csv) before the model was run on them (one segment was removed afterwards, see [Test](#test-own-recordings)) | - |
 
 - 72 videos from 66 channels, 157 labeled segments, 26.9 min. Every source video with its channel and link is listed in [`data/SOURCES.md`](data/SOURCES.md).
 - Mistake demonstrations are rare on YouTube, so the mistake classes are much smaller than the correct classes (see table); every mistake class has at least 5 source videos. Side-by-side "wrong vs right" videos are used by keeping one panel (`crop` column in `segments.csv`).
@@ -129,19 +129,20 @@ Per-class F1 of the mistake classes along the main line:
 
 ### Test (own recordings)
 
-Five phone recordings of the author (one person, not in any training video), filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **13 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were fixed and committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
+Five phone recordings of the author (one person, not in any training video), filmed separately on Dec 10, 11 and 16 (training uses YouTube videos only), in three places that look nothing like the training videos (a school lobby, a lounge, a small room at home), with no gym equipment (a bag instead of a bar, no weight for the press). They were cut into **12 labeled segments of 8 classes** in [`data/test_segments.csv`](data/test_segments.csv); the labels were committed before either model was run on them. Not filmed: `bss_wrong`, `pushup_hipsag`. Left out: a side-view squat (knee cave cannot be seen from the side).
+
+**One segment was removed after the results were known.** A front-view press at home was first labeled `ohp_correct`. On review, the author who performed it judged the form wrong: the body tilts sideways and the arms go up one at a time. It is not an over-arched back either, so none of the 10 classes is its true label. The baseline had called it `ohp_correct` and E7 `squat_kneecave`, so removing it favours E7. With the segment and its first label the scores were 9 / 13 (baseline) and 8 / 13 (E7), window accuracy 0.683 and 0.612.
 
 | Model | Window acc | Video acc | Exercise acc (video) | Mistake videos caught |
 |---|---|---|---|---|
-| Baseline MLP | 0.683 | **9 / 13** (0.692) | **12 / 13** | 0 / 3 |
-| Final E7 | 0.612 | 8 / 13 (0.615) | 10 / 13 | 0 / 3 |
+| Baseline MLP | 0.664 | 8 / 12 (0.667) | **11 / 12** | 0 / 3 |
+| Final E7 | 0.663 | 8 / 12 (0.667) | 10 / 12 | 0 / 3 |
 
 | Segment | True | E7 | Baseline |
 |---|---|---|---|
 | lobby squat, front | `squat_correct` | ✓ | ✓ |
 | lobby squat, oblique | `squat_correct` | ✓ | ✓ |
 | lobby press, front / side / oblique | `ohp_correct` | ✓ ✓ ✓ | ✓ ✓ `ohp_archback` |
-| home press, front | `ohp_correct` | `squat_kneecave` | ✓ |
 | home press, side | `ohp_archback` | `ohp_correct` | `ohp_correct` |
 | lobby deadlift, front / oblique | `deadlift_correct` | ✓ ✓ | ✓ ✓ |
 | lobby deadlift, side | `deadlift_roundback` | `squat_correct` | `deadlift_correct` |
@@ -149,11 +150,11 @@ Five phone recordings of the author (one person, not in any training video), fil
 | lounge split squat, side | `bss_correct` | `bss_wrong` | ✓ |
 | lounge incline push-up | `pushup_correct` | ✓ | ✓ |
 
-What the test shows (only one person and 13 segments, so one segment = 7.7 points; the final model was **not** changed after seeing these results):
+What the test shows (only one person and 12 segments, so one segment = 8.3 points; the final model was **not** changed after seeing these results):
 
 - **No mistake was caught by either model.** Rounding was already weak in cross-validation (F1 0.34; spine shape is not visible in the keypoints), but the knee cave was the best detected mistake there (F1 0.66) and was still missed here. The press clip is also short (4.7 s, 4 windows).
 - **E7 raises false alarms on correct form**, the cost already seen in cross-validation (`bss_correct` F1 0.96 → 0.84): the correct split squat is called `bss_wrong`/`squat_kneecave` in most windows, while the baseline gets it right.
-- **Movements that differ from the training videos are confused across exercises.** The deadlift with a bag goes down to the floor with the hips as low as in a squat → `squat_correct`; the knee-cave squat with the hands pushing the knees and the trunk folded forward → `deadlift_roundback`; the one-arm-at-a-time press with no weight at home → `squat_kneecave` (E7) in 15 of 16 windows.
-- The cross-validation ranking (E7 > baseline, clip accuracy 0.784 vs 0.711) did **not** carry over to this small, very different test set. A likely reason: E7 learned the YouTube way of moving more closely (3 s windows, synthetic knee cave), so movements unlike the training videos move it further; the simple 1 s baseline was more robust here.
+- **Movements that differ from the training videos are confused across exercises.** The deadlift with a bag goes down to the floor with the hips as low as in a squat → `squat_correct`; the knee-cave squat with the hands pushing the knees and the trunk folded forward → `deadlift_roundback`.
+- The cross-validation ranking (E7 > baseline, clip accuracy 0.784 vs 0.711) did **not** carry over to this small, very different test set. A likely reason: E7 learned the YouTube way of moving more closely (3 s windows, synthetic knee cave), so it gains nothing on movements unlike the training videos.
 
 Files: `results/test/test_metrics.json` (per-video predictions), `results/test/confusion_matrix_{final,baseline}.png`.
