@@ -1,6 +1,6 @@
 {
  "builds_on": "E2",
- "diagnosis": "mistake classes have 4-20x fewer windows than correct classes, so the model rarely predicts a mistake (low mistake recall)",
+ "diagnosis": "mistake classes have 2-21x fewer windows than correct classes, so the model rarely predicts a mistake (low mistake recall)",
  "change": "class-balanced cross-entropy loss",
  "config": {
   "model": "gru",
