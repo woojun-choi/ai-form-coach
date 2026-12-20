@@ -59,6 +59,8 @@ python scripts/p3_2_experiments.py --final E7   # train the chosen model on all 
 python scripts/p4_predict.py                # evaluate final model and baseline on the test videos -> results/test/
 ```
 
+All seeds are fixed, so the experiments give the same numbers again on the same computer. The scripts use 8 CPU threads; another number of threads (or another CPU) rounds differently and shifts the scores a little. With 2 threads E7 gave macro-F1 0.622 and mistake F1 0.440 instead of 0.610 and 0.408, so differences of about 0.03 in mistake F1 should not be over-read.
+
 ### Demo
 
 ```bash
@@ -71,7 +73,7 @@ The overlay shows the skeleton, the predicted class with its confidence at every
 ## Method
 
 - **Pre-processing**: missing frames interpolated, resampled to 30 fps, Savitzky-Golay smoothing; clips with > 30 % missing frames are dropped.
-- **Samples**: 1 s windows (30 frames, stride 15) for the baseline; the final model uses 3 s windows (90 frames = three back-to-back 1 s windows, stride 15). A clip's prediction is the mean of its window probabilities.
+- **Samples**: 1 s windows (30 frames, stride 15) for the baseline; the final model uses 3 s windows (90 frames = three back-to-back 1 s windows, stride 15), which leaves out 4 of the 157 clips because they are shorter than 3 s (two `pushup_hipsag`, one `squat_kneecave`, one `squat_correct`). A clip's prediction is the mean of its window probabilities.
 - **Validation**: 5 folds split by YouTube channel, so the validation person / place is never in training; each experiment is repeated with 3 seeds (15 runs). Folds are balanced on each class's share so that the few mistake channels are spread over different folds.
 - **Features**: `raw` (99 coordinates), `norm` (hip-centred, torso-length scaled, rotated to face one direction), `angles` (16 coach measures: knee / hip / elbow / shoulder angles, body line, trunk lean, knee-to-ankle width ratio, ...).
 - **Synthetic mistakes** (training folds only, `features.synthesize_mistake`): a correct window is turned into its exercise's mistake by moving the joints that define it - knees pulled toward the midline in proportion to knee bend (squat, front leg of the split squat), hips lowered (push-up), upper body rotated backward about the hips (overhead press) or curled toward the chest about the mid-trunk (deadlift). Validation and test always use real videos only.
@@ -114,13 +116,21 @@ Per-class F1 of the mistake classes along the main line:
 
 (F1 over all 15 runs pooled. Per-experiment confusion matrices: `results/experiments/<exp>/confusion_matrix.png`.)
 
+**Window lengths on the same footing.** Longer windows also change *what is scored*: 3 s windows leave out 4 short clips and the ends of the others, so the scores above are not from the same samples. Here every model is scored on the same 3 s stretches of video; for the 1 s and 2 s models the probabilities of the windows inside a stretch are averaged (`results/same_segments.csv`).
+
+| Same 3 s stretches | E0 | E4 (1 s) | E5 (2 s) | E6 (3 s) | E7 (3 s + synthetic) |
+|---|---|---|---|---|---|
+| Macro-F1 | 0.518 ± 0.088 | 0.587 ± 0.123 | 0.591 ± 0.116 | **0.614 ± 0.088** | 0.610 ± 0.071 |
+| Mistake F1 | 0.260 ± 0.146 | 0.361 ± 0.180 | 0.348 ± 0.191 | 0.369 ± 0.160 | **0.408 ± 0.108** |
+
 **Findings**
 
 - **The exercise is easy, the mistake is hard.** Exercise accuracy is 91-99 % in every experiment; almost all errors are correct-vs-mistake confusions *inside* an exercise (blocks on the diagonal of the confusion matrices).
 - **Model (E1, E1b)**: GRU and TCN are both only slightly better than the MLP on 1 s windows (macro-F1 0.521 vs 0.516). With 30 frames there is little order to exploit; the GRU was kept because it is smaller and more stable across folds (std 0.062 vs 0.077).
 - **Features (E2, E2b)**: normalised coordinates + angles help a little (0.523); angles alone are about as good for the mistakes (0.301) but worse for the exercise and the correct classes, so both are kept.
 - **Imbalance (E3, E4)**: the class-balanced loss alone did not help; together with mirror augmentation (more varied mistake examples) the mistake F1 rose to 0.335 and exercise accuracy to 0.947.
-- **Window length (E5, E6)** was the largest single gain: macro-F1 0.548 → 0.572 → 0.610. A window must contain the moment at which the mistake is visible.
+- **Window length (E5, E6)** looks like the largest gain in the first table (macro-F1 0.548 → 0.572 → 0.610), but more than half of it comes from scoring different samples. On the same 3 s stretches it is small: macro-F1 +0.027 (better in 9 of 15 runs) and mistake F1 +0.008 (8 of 15) from E4 to E6. The 3 s window was kept because it is not worse and varies less over the folds.
+- **What raised the mistake F1 on the same stretches**: model, input, class balance and mirroring together (E0 → E4, +0.101) and synthetic mistakes (E6 → E7, +0.039). From the baseline to E7 it rises by +0.148 (13 of 15 runs).
 - **Synthetic mistakes (E7)**: the mistake F1 rises from 0.369 to 0.408 (`ohp_archback` 0.41 → 0.50, `squat_kneecave` 0.56 → 0.66) at the same macro-F1 and with a smaller spread over folds (± 0.071 vs ± 0.091). The cost: more correct reps are flagged as mistakes (window accuracy 0.841 → 0.742, `bss_correct` F1 0.96 → 0.84), and `deadlift_roundback` gets worse (0.44 → 0.34): the synthetic rounding (curling the upper body) does not look like real rounding.
 - **Two-stage (E7b)** recognises the exercise best (0.986) but does not separate the mistakes better.
 - **Still weak**: `bss_wrong` (30 s from 6 videos; F1 ≈ 0.1) and `deadlift_roundback` (MediaPipe has no spine points, so rounding is only visible through shoulder / head positions).

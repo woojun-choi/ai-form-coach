@@ -13,6 +13,8 @@ Outputs
   results/experiments/<exp>/confusion_matrix.png   (summed over the 5 folds)
   results/experiments/<exp>/metrics.json
   results/experiments.csv                          (one row per experiment)
+  results/same_segments.csv                        (1 s, 2 s and 3 s windows scored
+                                                    on the same 3 s stretches)
   results/experiments.png, results/mistake_f1.png  (summary charts)
   checkpoints/final_model.pth, final_config.json   (with --final)
 """
@@ -214,6 +216,23 @@ def clip_level(prob, y, clip):
     return yt, yp
 
 
+def same_segments(data, n, prob):
+    """Score every window length on the same 3 s stretches of video.
+
+    Longer windows drop the clips and clip ends that are too short for them, so
+    the plain scores of 1 s, 2 s and 3 s windows come from different samples.
+    Here a model with shorter windows sees the same 3 s stretch as the 3 s
+    model: the probabilities of the windows inside the stretch are averaged.
+    data: the 1 s windows, prob: (M, classes) for the n-second windows.
+    Returns (index of the first 1 s window, averaged probabilities) per stretch.
+    """
+    rows = lengthen(data["clip"], 3)
+    where = {start: i for i, start in enumerate(
+        lengthen(data["clip"], n)[:, 0] if n > 1 else range(len(data["clip"])))}
+    parts = [[where[s] for s in rows[:, j]] for j in range(4 - n)]
+    return rows[:, 0], np.mean([prob[i] for i in parts], axis=0)
+
+
 def plot_cm(y, p, names, title, path):
     cm = confusion_matrix(y, p, labels=range(len(names)))
     norm = cm / np.maximum(cm.sum(1, keepdims=True), 1)
@@ -257,6 +276,7 @@ def training_set(cfg, X, y, idx, seed=0, names=None):
 def run(exp, data, names):
     e = EXPERIMENTS[exp]
     parent, change, cfg = e["builds_on"], e["change"], e["cfg"]
+    short = data  # the 1 s windows
     data = with_window(data, cfg["win"])
     X, y, fold, clip = data["X"], data["y"], data["fold"], data["clip"]
     F = features(X, cfg["features"])
@@ -267,6 +287,7 @@ def run(exp, data, names):
     all_y, all_p, all_prob, per_fold, curves = [], [], [], [], []
     t0 = time.time()
     for seed in range(SEEDS):
+        seed_prob = np.zeros((len(y), len(names)))
         for f in range(fold.max() + 1):
             tr, va = fold != f, fold == f
             Xtr, ytr = training_set(cfg, X, y, tr, seed=100 * seed + f, names=names)
@@ -289,8 +310,18 @@ def run(exp, data, names):
             })
             curves.append(curve)
             all_y.append(y[va]); all_p.append(p); all_prob.append(prob)
+            seed_prob[va] = prob
             print(f"  {exp} seed {seed} fold {f}: " + " ".join(f"{k}={v:.3f}" for k, v in per_fold[-1].items()),
                   flush=True)
+        start, avg = same_segments(short, cfg["win"], seed_prob)
+        for f in range(fold.max() + 1):
+            m = short["fold"][start] == f
+            yt, yp = short["y"][start][m], avg[m].argmax(1)
+            here = np.unique(yt)  # a fold can lose a whole class with 3 s windows
+            per_fold[seed * (fold.max() + 1) + f].update({
+                "macro_f1_same": float(f1_score(yt, yp, average="macro", labels=here)),
+                "mistake_f1_same": float(f1_score(yt, yp, average="macro",
+                                                  labels=[i for i in mistakes if i in here]))})
 
     out = RES / exp
     out.mkdir(parents=True, exist_ok=True)
@@ -351,8 +382,24 @@ def write_table():
         w.writerows(rows)
     for r in rows:
         print(" | ".join([r[0], r[1]] + r[4:]))
+    write_same_segments()
     plot_summary()
     plot_mistake_progress()
+
+
+def write_same_segments():
+    """Window lengths scored on the same 3 s stretches of video -> results/same_segments.csv"""
+    keys = ("macro_f1_same", "mistake_f1_same")
+    rows = []
+    for exp in ("E0", "E4", "E5", "E6", "E7"):  # before and after each change of window length
+        m = RES / exp / "metrics.json"
+        s = json.load(open(m))["summary"] if m.exists() else {}
+        if keys[0] in s:
+            rows.append([exp] + [f"{s[k][0]:.3f} ± {s[k][1]:.3f}" for k in keys])
+    with open(ROOT / "results" / "same_segments.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["exp", "macro_f1", "mistake_f1"])
+        w.writerows(rows)
 
 
 def plot_summary():
